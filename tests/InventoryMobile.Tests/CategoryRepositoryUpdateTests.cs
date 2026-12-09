@@ -1,0 +1,115 @@
+using Flurl.Http;
+using Flurl.Http.Testing;
+using InventoryMobile.Helpers;
+using InventoryMobile.Repositories.Categories;
+using InventoryMobile.Services;
+
+namespace InventoryMobile.Tests;
+
+[TestFixture]
+public sealed class CategoryRepositoryUpdateTests
+{
+    private static readonly Guid CategoryId = Guid.Parse("11111111-2222-3333-4444-555555555555");
+    private const string Etag = "\"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee\"";
+    private static readonly string CategoryUrl = $"https://localhost:7081/api/categories/{CategoryId:D}";
+
+    private readonly Dictionary<HttpMethod, string> _bodies = [];
+    private HttpTest _http = null!;
+    private FlurlClient _flurl = null!;
+    private CategoryRepository _repository = null!;
+
+    [SetUp]
+    public void SetUp()
+    {
+        _bodies.Clear();
+        _http = new HttpTest();
+        _flurl = new FlurlClient("https://localhost:7081/api/");
+        _flurl.BeforeCall(call =>
+        {
+            if (call.HttpRequestMessage.Content is { } content)
+            {
+                _bodies[call.HttpRequestMessage.Method] = content.ReadAsStringAsync().GetAwaiter().GetResult();
+            }
+        });
+        var client = new AuthenticatedApiClient(
+            _flurl, new FakeSession("token"), new ApiSettings("https://localhost:7081/api/", "key"), true);
+        _repository = new CategoryRepository(client);
+    }
+
+    [TearDown]
+    public void TearDown()
+    {
+        _flurl.Dispose();
+        _http.Dispose();
+    }
+
+    [Test]
+    public async Task RenameAsync_SendsCurrentEtagInIfMatch_ReturnsSaved()
+    {
+        _http.RespondWithJson(new { id = CategoryId, name = "Old", isActive = true }, 200, new { ETag = Etag });
+        _http.RespondWithJson(new { id = CategoryId, name = "New", isActive = true }, 200);
+
+        var status = await _repository.RenameAsync(CategoryId, "New", CancellationToken.None);
+
+        Assert.That(status, Is.EqualTo(CategoryUpdateStatus.Saved));
+        _http.ShouldHaveMadeACall().WithVerb(HttpMethod.Put).WithUrlPattern(CategoryUrl)
+            .WithHeader("If-Match", Etag);
+        Assert.That(WrittenBody(HttpMethod.Put), Is.EqualTo("{\"name\":\"New\"}"));
+    }
+
+    [Test]
+    public async Task SetStatusAsync_PatchesStatusEndpointWithIsActive()
+    {
+        _http.RespondWithJson(new { id = CategoryId, name = "Old", isActive = true }, 200, new { ETag = Etag });
+        _http.RespondWithJson(new { id = CategoryId, name = "Old", isActive = false }, 200);
+
+        var status = await _repository.SetStatusAsync(CategoryId, false, CancellationToken.None);
+
+        Assert.That(status, Is.EqualTo(CategoryUpdateStatus.Saved));
+        _http.ShouldHaveMadeACall().WithVerb(HttpMethod.Patch).WithUrlPattern(CategoryUrl + "/status")
+            .WithHeader("If-Match", Etag);
+        Assert.That(WrittenBody(HttpMethod.Patch), Is.EqualTo("{\"isActive\":false}"));
+    }
+
+    [TestCase(409, CategoryUpdateStatus.DuplicateName)]
+    [TestCase(412, CategoryUpdateStatus.Changed)]
+    [TestCase(404, CategoryUpdateStatus.NotFound)]
+    public async Task RenameAsync_MapsRejectedWriteToStatus(int httpStatus, CategoryUpdateStatus expected)
+    {
+        _http.RespondWithJson(new { id = CategoryId, name = "Old", isActive = true }, 200, new { ETag = Etag });
+        _http.RespondWith("{}", httpStatus);
+
+        var status = await _repository.RenameAsync(CategoryId, "New", CancellationToken.None);
+
+        Assert.That(status, Is.EqualTo(expected));
+    }
+
+    [Test]
+    public async Task RenameAsync_CategoryMissingOnRead_ReturnsNotFoundWithoutWriting()
+    {
+        _http.RespondWith("{}", 404);
+
+        var status = await _repository.RenameAsync(CategoryId, "New", CancellationToken.None);
+
+        Assert.That(status, Is.EqualTo(CategoryUpdateStatus.NotFound));
+        Assert.That(_http.CallLog.Select(call => call.HttpRequestMessage.Method), Has.None.EqualTo(HttpMethod.Put));
+    }
+
+    [Test]
+    public void RenameAsync_ReadWithoutEtag_Throws()
+    {
+        _http.RespondWithJson(new { id = CategoryId, name = "Old", isActive = true }, 200);
+
+        Assert.ThrowsAsync<InvalidOperationException>(
+            () => _repository.RenameAsync(CategoryId, "New", CancellationToken.None));
+    }
+
+    private string? WrittenBody(HttpMethod method) => _bodies.GetValueOrDefault(method);
+
+    private sealed class FakeSession(string token) : ISessionService
+    {
+        public Task StoreAccessTokenAsync(string accessToken) => Task.CompletedTask;
+        public Task<string?> GetAccessTokenAsync() => Task.FromResult<string?>(token);
+        public Task<bool> RemoveAccessTokenAsync() => Task.FromResult(true);
+    }
+}

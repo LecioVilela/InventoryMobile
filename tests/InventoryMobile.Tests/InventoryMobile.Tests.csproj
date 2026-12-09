@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsTestProject>true</IsTestProject>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>InventoryMobile.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="Flurl.Http" Version="4.0.2" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.1" />
+    <PackageReference Include="NUnit" Version="5.0.0" />
+    <PackageReference Include="NUnit3TestAdapter" Version="6.4.0" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="NUnit.Framework" />
+  </ItemGroup>
+
+  <!-- The MAUI app targets platform TFMs, so the plain-.NET logic under test is compiled directly. -->
+  <ItemGroup>
+    <Compile Include="../../ViewModels/BaseViewModel.cs" Link="App/BaseViewModel.cs" />
+    <Compile Include="../../ViewModels/HomeViewModel.cs" Link="App/HomeViewModel.cs" />
+    <Compile Include="../../ViewModels/NewCategoryViewModel.cs" Link="App/NewCategoryViewModel.cs" />
+    <Compile Include="../../ViewModels/EditCategoryViewModel.cs" Link="App/EditCategoryViewModel.cs" />
+    <Compile Include="../../Models/Response/CategoryPageResponse.cs" Link="App/CategoryPageResponse.cs" />
+    <Compile Include="../../Repositories/Categories/*.cs" Link="App/Categories/%(Filename)%(Extension)" />
+    <Compile Include="../../Services/AuthenticatedApiClient.cs" Link="App/AuthenticatedApiClient.cs" />
+    <Compile Include="../../Services/ISessionService.cs" Link="App/ISessionService.cs" />
+    <Compile Include="../../Helpers/ApiSettings.cs" Link="App/ApiSettings.cs" />
+  </ItemGroup>
+
+</Project>
