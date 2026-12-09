@@ -70,18 +70,22 @@ public sealed partial class HomeViewModel : BaseViewModel
     private Task LoadMoreAsync(CancellationToken cancellationToken) =>
         HasMore ? LoadAsync(_page + 1, cancellationToken) : Task.CompletedTask;
 
-    [RelayCommand]
-    private async Task CreateCategoryAsync(string? name, CancellationToken cancellationToken)
+    public Task<CategoryPageResponse> LoadActivePageAsync(int page, CancellationToken cancellationToken = default) =>
+        _categoryRepository.GetPageAsync(page, true, cancellationToken);
+
+    // Returns Saved, DuplicateName (the caller shows the alert) or null when nothing was created.
+    public async Task<CategoryUpdateStatus?> CreateCategoryAsync(
+        string? name, CancellationToken cancellationToken = default)
     {
         if (!CanManageCategories || IsBusy)
         {
-            return;
+            return null;
         }
 
         if (!NewCategoryViewModel.IsValidName(name))
         {
             StatusMessage = NewCategoryViewModel.InvalidNameMessage;
-            return;
+            return null;
         }
 
         IsBusy = true;
@@ -92,8 +96,7 @@ public sealed partial class HomeViewModel : BaseViewModel
             created = await _categoryRepository.CreateAsync(name.Trim(), cancellationToken);
             if (!created)
             {
-                StatusMessage = "A category with this name already exists.";
-                return;
+                return CategoryUpdateStatus.DuplicateName;
             }
 
             if (SelectedFilter == "Inactive")
@@ -106,6 +109,7 @@ public sealed partial class HomeViewModel : BaseViewModel
 
             await ReadPageAsync(1, cancellationToken);
             StatusMessage = "Category created.";
+            return CategoryUpdateStatus.Saved;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -121,14 +125,17 @@ public sealed partial class HomeViewModel : BaseViewModel
         {
             IsBusy = false;
         }
+
+        return null;
     }
 
-    public async Task ApplyEditAsync(
+    // Returns the repository status, or null when nothing was attempted or the call failed.
+    public async Task<CategoryUpdateStatus?> ApplyEditAsync(
         CategoryItem category, CategoryEditResult edit, CancellationToken cancellationToken = default)
     {
         if (!CanManageCategories || IsBusy || edit.Action == CategoryEditAction.None)
         {
-            return;
+            return null;
         }
 
         IsBusy = true;
@@ -151,8 +158,7 @@ public sealed partial class HomeViewModel : BaseViewModel
 
             if (status == CategoryUpdateStatus.DuplicateName)
             {
-                StatusMessage = "A category with this name already exists.";
-                return;
+                return status;
             }
 
             saved = status == CategoryUpdateStatus.Saved;
@@ -163,6 +169,7 @@ public sealed partial class HomeViewModel : BaseViewModel
                 CategoryUpdateStatus.Changed => "The category changed elsewhere. The list was refreshed.",
                 _ => successMessage
             };
+            return status;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -178,6 +185,8 @@ public sealed partial class HomeViewModel : BaseViewModel
         {
             IsBusy = false;
         }
+
+        return null;
     }
 
     private async Task LoadAsync(int page, CancellationToken cancellationToken)

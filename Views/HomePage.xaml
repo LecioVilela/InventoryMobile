@@ -35,15 +35,20 @@
             <Grid.Padding>
                 <OnIdiom x:TypeArguments="Thickness" Phone="16,14,16,12" Default="24,20,24,16" />
             </Grid.Padding>
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
                 <Label Text="Categories"
                        FontFamily="OpenSansSemibold"
-                       FontSize="22"
+                       FontSize="{OnIdiom Phone=18, Default=22}"
                        VerticalOptions="Center"
                        SemanticProperties.HeadingLevel="Level2" />
                 <Button Grid.Column="1" Text="+ New category"
+                        FontSize="{OnIdiom Phone=14, Default=14}"
                         IsVisible="{Binding CanManageCategories}" IsEnabled="{Binding IsNotBusy}"
                         Clicked="OnNewCategoryClicked" />
+                <Button Grid.Column="2" Text="Edit category"
+                        FontSize="{OnIdiom Phone=14, Default=14}"
+                        IsVisible="{Binding CanManageCategories}" IsEnabled="{Binding IsNotBusy}"
+                        Clicked="OnEditCategoryClicked" />
             </Grid>
 
             <Grid Grid.Row="1" ColumnDefinitions="*,*,*" ColumnSpacing="8"
@@ -108,25 +113,33 @@
                         <DataTemplate x:DataType="models:CategoryItem">
                             <Border Padding="14,12" StrokeThickness="1" StrokeShape="RoundRectangle 12"
                                     Stroke="{AppThemeBinding Light={StaticResource Gray200}, Dark={StaticResource Gray600}}"
-                                    BackgroundColor="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource Gray900}}"
-                                    SemanticProperties.Hint="Opens the category editor">
-                                <Border.GestureRecognizers>
-                                    <TapGestureRecognizer Tapped="OnCategoryTapped" />
-                                </Border.GestureRecognizers>
+                                    BackgroundColor="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource Gray900}}">
                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                                     <Label Text="{Binding Name}" FontFamily="OpenSansSemibold"
                                            VerticalOptions="Center" LineBreakMode="TailTruncation"
                                            SemanticProperties.Description="{Binding Name}" />
-                                    <Label Grid.Column="1" Text="Inactive" VerticalOptions="Center"
-                                           TextColor="{AppThemeBinding Light={StaticResource Gray500}, Dark={StaticResource Gray300}}">
-                                        <Label.Triggers>
-                                            <DataTrigger TargetType="Label" Binding="{Binding IsActive}" Value="True">
-                                                <Setter Property="Text" Value="Active" />
-                                                <Setter Property="TextColor"
-                                                        Value="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}" />
-                                            </DataTrigger>
-                                        </Label.Triggers>
-                                    </Label>
+                                    <HorizontalStackLayout Grid.Column="1" Spacing="10">
+                                        <Label Text="Inactive" VerticalOptions="Center"
+                                               TextColor="{AppThemeBinding Light={StaticResource Gray500}, Dark={StaticResource Gray300}}">
+                                            <Label.Triggers>
+                                                <DataTrigger TargetType="Label" Binding="{Binding IsActive}" Value="True">
+                                                    <Setter Property="Text" Value="Active" />
+                                                    <Setter Property="TextColor"
+                                                            Value="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}" />
+                                                </DataTrigger>
+                                            </Label.Triggers>
+                                        </Label>
+                                        <Button Text="Activate" FontSize="13" Padding="12,0"
+                                                MinimumHeightRequest="36" HeightRequest="36"
+                                                SemanticProperties.Hint="Reactivates this category"
+                                                Clicked="OnActivateClicked">
+                                            <Button.Triggers>
+                                                <DataTrigger TargetType="Button" Binding="{Binding IsActive}" Value="True">
+                                                    <Setter Property="IsVisible" Value="False" />
+                                                </DataTrigger>
+                                            </Button.Triggers>
+                                        </Button>
+                                    </HorizontalStackLayout>
                                 </Grid>
                             </Border>
                         </DataTemplate>

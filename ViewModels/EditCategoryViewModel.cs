@@ -12,7 +12,7 @@ public enum CategoryEditAction
 
 public sealed record CategoryEditResult(CategoryEditAction Action, string? Name = null);
 
-public sealed partial class EditCategoryViewModel(CategoryItem category) : ObservableObject
+public sealed partial class EditCategoryViewModel(CategoryItem category, string? draftName = null) : ObservableObject
 {
     public const int MaxNameLength = NewCategoryViewModel.MaxNameLength;
     public const string InvalidNameMessage = NewCategoryViewModel.InvalidNameMessage;
@@ -21,7 +21,7 @@ public sealed partial class EditCategoryViewModel(CategoryItem category) : Obser
     [NotifyPropertyChangedFor(nameof(CanSave))]
     [NotifyPropertyChangedFor(nameof(HasValidationError))]
     [NotifyPropertyChangedFor(nameof(ShowValidationMessage))]
-    private string? name = category.Name;
+    private string? name = draftName ?? category.Name;
 
     public string StatusActionText { get; } = category.IsActive ? "Deactivate" : "Activate";
     public bool IsValid => NewCategoryViewModel.IsValidName(Name);

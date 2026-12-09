@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<toolkit:Popup xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+               xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+               xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
+               xmlns:vm="clr-namespace:InventoryMobile.ViewModels"
+               xmlns:models="clr-namespace:InventoryMobile.Models.Response"
+               x:Class="InventoryMobile.Views.SelectCategoryPopup"
+               x:TypeArguments="models:CategoryItem"
+               x:DataType="vm:SelectCategoryViewModel"
+               BackgroundColor="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource Gray900}}"
+               WidthRequest="{OnIdiom Phone=300, Default=380}"
+               Padding="20">
+    <VerticalStackLayout Spacing="12">
+        <Label Text="Edit category"
+               FontFamily="OpenSansSemibold"
+               FontSize="22"
+               SemanticProperties.HeadingLevel="Level2" />
+        <Label Text="Choose an active category to edit." />
+        <Label Text="{Binding StatusMessage}">
+            <Label.Triggers>
+                <DataTrigger TargetType="Label" Binding="{Binding StatusMessage}" Value="">
+                    <Setter Property="IsVisible" Value="False" />
+                </DataTrigger>
+            </Label.Triggers>
+        </Label>
+        <CollectionView ItemsSource="{Binding Categories}" SelectionMode="None" MaximumHeightRequest="280">
+            <CollectionView.ItemsLayout>
+                <LinearItemsLayout Orientation="Vertical" ItemSpacing="8" />
+            </CollectionView.ItemsLayout>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="models:CategoryItem">
+                    <Border Padding="14,12" StrokeThickness="1" StrokeShape="RoundRectangle 12"
+                            Stroke="{AppThemeBinding Light={StaticResource Gray200}, Dark={StaticResource Gray600}}"
+                            SemanticProperties.Hint="Opens the category editor">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnCategoryTapped" />
+                        </Border.GestureRecognizers>
+                        <Label Text="{Binding Name}" FontFamily="OpenSansSemibold"
+                               LineBreakMode="TailTruncation" />
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+        <Button Text="Load more" IsVisible="{Binding HasMore}" IsEnabled="{Binding IsNotBusy}"
+                Command="{Binding LoadCommand}"
+                BackgroundColor="Transparent"
+                BorderWidth="1"
+                BorderColor="{AppThemeBinding Light={StaticResource Gray300}, Dark={StaticResource Gray500}}"
+                TextColor="{AppThemeBinding Light={StaticResource Gray950}, Dark={StaticResource White}}" />
+        <Button Text="Cancel" Clicked="OnCancelClicked"
+                BackgroundColor="{AppThemeBinding Light={StaticResource Gray100}, Dark={StaticResource Gray600}}"
+                TextColor="{AppThemeBinding Light={StaticResource Gray950}, Dark={StaticResource White}}" />
+    </VerticalStackLayout>
+</toolkit:Popup>

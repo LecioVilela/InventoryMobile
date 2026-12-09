@@ -42,14 +42,37 @@ public sealed class HomeViewModelEditTests
     }
 
     [Test]
-    public async Task ApplyEditAsync_DuplicateName_ShowsMessageWithoutRefreshing()
+    public async Task ApplyEditAsync_DuplicateName_ReturnsDuplicateWithoutRefreshing()
     {
         _repository.Result = CategoryUpdateStatus.DuplicateName;
 
-        await _viewModel.ApplyEditAsync(Active, new CategoryEditResult(CategoryEditAction.Rename, "Taken"));
+        var status = await _viewModel.ApplyEditAsync(Active, new CategoryEditResult(CategoryEditAction.Rename, "Taken"));
 
-        Assert.That(_viewModel.StatusMessage, Is.EqualTo("A category with this name already exists."));
+        Assert.That(status, Is.EqualTo(CategoryUpdateStatus.DuplicateName));
+        Assert.That(_viewModel.StatusMessage, Is.Empty);
         Assert.That(_repository.Calls, Has.None.EqualTo("page:1"));
+        Assert.That(_viewModel.IsBusy, Is.False);
+    }
+
+    [Test]
+    public async Task CreateCategoryAsync_DuplicateName_ReturnsDuplicate()
+    {
+        _repository.CreateResult = false;
+
+        var status = await _viewModel.CreateCategoryAsync("Books");
+
+        Assert.That(status, Is.EqualTo(CategoryUpdateStatus.DuplicateName));
+        Assert.That(_viewModel.StatusMessage, Is.Empty);
+        Assert.That(_repository.Calls, Has.None.EqualTo("page:1"));
+    }
+
+    [Test]
+    public async Task CreateCategoryAsync_Success_ReturnsSavedAndRefreshes()
+    {
+        var status = await _viewModel.CreateCategoryAsync(" Books ");
+
+        Assert.That(status, Is.EqualTo(CategoryUpdateStatus.Saved));
+        Assert.That(_viewModel.StatusMessage, Is.EqualTo("Category created."));
     }
 
     [TestCase(CategoryUpdateStatus.Changed, "The category changed elsewhere. The list was refreshed.")]
@@ -88,6 +111,7 @@ public sealed class HomeViewModelEditTests
         public List<string> Calls { get; } = [];
         public CategoryUpdateStatus Result { get; set; } = CategoryUpdateStatus.Saved;
         public Exception? Failure { get; set; }
+        public bool CreateResult { get; set; } = true;
 
         public Task<CategoryPageResponse> GetPageAsync(int page, bool? isActive, CancellationToken cancellationToken)
         {
@@ -95,7 +119,7 @@ public sealed class HomeViewModelEditTests
             return Task.FromResult(new CategoryPageResponse([Active], page, false));
         }
 
-        public Task<bool> CreateAsync(string name, CancellationToken cancellationToken) => Task.FromResult(true);
+        public Task<bool> CreateAsync(string name, CancellationToken cancellationToken) => Task.FromResult(CreateResult);
 
         public Task<CategoryUpdateStatus> RenameAsync(Guid id, string name, CancellationToken cancellationToken)
         {
@@ -132,6 +156,15 @@ public sealed class EditCategoryViewModelTests
 
         Assert.That(viewModel.CanSave, Is.False);
         Assert.That(viewModel.ShowValidationMessage, Is.True);
+    }
+
+    [Test]
+    public void DraftName_PrefillsTheEntry()
+    {
+        var viewModel = new EditCategoryViewModel(Category, "Taken");
+
+        Assert.That(viewModel.Name, Is.EqualTo("Taken"));
+        Assert.That(viewModel.CanSave, Is.True);
     }
 
     [TestCase(true, "Deactivate")]

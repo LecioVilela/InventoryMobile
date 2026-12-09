@@ -5,12 +5,13 @@ namespace InventoryMobile.Views;
 
 public partial class NewCategoryPopup : Popup<string>
 {
-    private readonly NewCategoryViewModel _viewModel = new();
+    private readonly NewCategoryViewModel _viewModel;
     private bool _isClosing;
 
-    public NewCategoryPopup()
+    public NewCategoryPopup(string? draftName = null)
     {
         InitializeComponent();
+        _viewModel = new NewCategoryViewModel { Name = draftName };
         BindingContext = _viewModel;
     }
 

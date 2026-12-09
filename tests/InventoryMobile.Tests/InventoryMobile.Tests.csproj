@@ -27,6 +27,7 @@
     <Compile Include="../../ViewModels/HomeViewModel.cs" Link="App/HomeViewModel.cs" />
     <Compile Include="../../ViewModels/NewCategoryViewModel.cs" Link="App/NewCategoryViewModel.cs" />
     <Compile Include="../../ViewModels/EditCategoryViewModel.cs" Link="App/EditCategoryViewModel.cs" />
+    <Compile Include="../../ViewModels/SelectCategoryViewModel.cs" Link="App/SelectCategoryViewModel.cs" />
     <Compile Include="../../Models/Response/CategoryPageResponse.cs" Link="App/CategoryPageResponse.cs" />
     <Compile Include="../../Repositories/Categories/*.cs" Link="App/Categories/%(Filename)%(Extension)" />
     <Compile Include="../../Services/AuthenticatedApiClient.cs" Link="App/AuthenticatedApiClient.cs" />

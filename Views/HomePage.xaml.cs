@@ -1,6 +1,7 @@
 using CommunityToolkit.Maui;
 using CommunityToolkit.Maui.Extensions;
 using InventoryMobile.Models.Response;
+using InventoryMobile.Repositories.Categories;
 using InventoryMobile.ViewModels;
 
 namespace InventoryMobile.Views;
@@ -26,10 +27,9 @@ public partial class HomePage : ContentPage
         }
     }
 
-    private async void OnCategoryTapped(object? sender, TappedEventArgs e)
+    private async void OnEditCategoryClicked(object? sender, EventArgs e)
     {
-        if (sender is not BindableObject { BindingContext: CategoryItem category }
-            || _categoryPopupOpen || !_viewModel.CanManageCategories || _viewModel.IsBusy)
+        if (_categoryPopupOpen || !_viewModel.CanManageCategories || _viewModel.IsBusy)
         {
             return;
         }
@@ -37,21 +37,57 @@ public partial class HomePage : ContentPage
         _categoryPopupOpen = true;
         try
         {
-            var result = await this.ShowPopupAsync<CategoryEditResult>(new EditCategoryPopup(category), PopupOptions.Empty);
-            if (result.Result is { } edit)
+            var selection = await this.ShowPopupAsync<CategoryItem>(
+                new SelectCategoryPopup((page, token) => _viewModel.LoadActivePageAsync(page, token)),
+                PopupOptions.Empty);
+            if (selection.Result is { } category)
             {
-                await _viewModel.ApplyEditAsync(category, edit);
+                await EditCategoryAsync(category);
             }
         }
         catch (OperationCanceledException)
         {
-            // A cancelled popup has no edit to apply.
+            // A cancelled popup has nothing to edit.
         }
         finally
         {
             _categoryPopupOpen = false;
         }
     }
+
+    private async Task EditCategoryAsync(CategoryItem category)
+    {
+        string? draftName = null;
+        while (true)
+        {
+            var result = await this.ShowPopupAsync<CategoryEditResult>(
+                new EditCategoryPopup(category, draftName), PopupOptions.Empty);
+            if (result.Result is not { } edit)
+            {
+                return;
+            }
+
+            if (await _viewModel.ApplyEditAsync(category, edit) != CategoryUpdateStatus.DuplicateName)
+            {
+                return;
+            }
+
+            draftName = edit.Name;
+            await ShowDuplicateNameAlertAsync(draftName);
+        }
+    }
+
+    private async void OnActivateClicked(object? sender, EventArgs e)
+    {
+        if (sender is BindableObject { BindingContext: CategoryItem { IsActive: false } category }
+            && !_categoryPopupOpen)
+        {
+            await _viewModel.ApplyEditAsync(category, new CategoryEditResult(CategoryEditAction.ToggleStatus));
+        }
+    }
+
+    private Task ShowDuplicateNameAlertAsync(string? name) =>
+        DisplayAlertAsync("Name already in use", $"A category named \"{name}\" already exists. Choose a different name.", "OK");
 
     private async void OnNewCategoryClicked(object? sender, EventArgs e)
     {
@@ -63,10 +99,22 @@ public partial class HomePage : ContentPage
         _categoryPopupOpen = true;
         try
         {
-            var result = await this.ShowPopupAsync<string>(new NewCategoryPopup(), PopupOptions.Empty);
-            if (result.Result is { Length: > 0 } name)
+            string? draftName = null;
+            while (true)
             {
-                await _viewModel.CreateCategoryCommand.ExecuteAsync(name);
+                var result = await this.ShowPopupAsync<string>(new NewCategoryPopup(draftName), PopupOptions.Empty);
+                if (result.Result is not { Length: > 0 } name)
+                {
+                    break;
+                }
+
+                if (await _viewModel.CreateCategoryAsync(name) != CategoryUpdateStatus.DuplicateName)
+                {
+                    break;
+                }
+
+                draftName = name;
+                await ShowDuplicateNameAlertAsync(name.Trim());
             }
         }
         catch (OperationCanceledException)

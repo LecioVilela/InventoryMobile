@@ -9,10 +9,10 @@ public partial class EditCategoryPopup : Popup<CategoryEditResult>
     private readonly EditCategoryViewModel _viewModel;
     private bool _isClosing;
 
-    public EditCategoryPopup(CategoryItem category)
+    public EditCategoryPopup(CategoryItem category, string? draftName = null)
     {
         InitializeComponent();
-        _viewModel = new EditCategoryViewModel(category);
+        _viewModel = new EditCategoryViewModel(category, draftName);
         BindingContext = _viewModel;
     }
 
