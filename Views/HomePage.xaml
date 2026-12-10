@@ -18,19 +18,8 @@
         </Style>
     </ContentPage.Resources>
 
-    <Grid RowDefinitions="Auto,*">
-        <Grid BackgroundColor="{StaticResource Primary}">
-            <Grid.Padding>
-                <OnIdiom x:TypeArguments="Thickness" Phone="20,14" Default="24,32" />
-            </Grid.Padding>
-            <Label Text="{Binding Title}"
-                   FontFamily="OpenSansSemibold"
-                   FontSize="{OnIdiom Phone=26, Default=32}"
-                   TextColor="{StaticResource White}"
-                   SemanticProperties.HeadingLevel="Level1" />
-        </Grid>
-
-        <Grid Grid.Row="1" RowDefinitions="Auto,Auto,Auto,*,Auto"
+    <Grid>
+        <Grid RowDefinitions="Auto,Auto,Auto,*,Auto"
               RowSpacing="{OnIdiom Phone=10, Default=14}" MaximumWidthRequest="780">
             <Grid.Padding>
                 <OnIdiom x:TypeArguments="Thickness" Phone="16,14,16,12" Default="24,20,24,16" />

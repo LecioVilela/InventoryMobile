@@ -30,7 +30,7 @@ public sealed partial class HomeViewModel : BaseViewModel
     {
         _categoryRepository = categoryRepository;
         CanManageCategories = canManageCategories;
-        Title = "Inventory";
+        Title = "Categories";
         if (!CanManageCategories)
         {
             StatusMessage = "Sign in with a real account to manage categories.";

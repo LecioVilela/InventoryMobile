@@ -32,6 +32,8 @@
     <Compile Include="../../Repositories/Categories/*.cs" Link="App/Categories/%(Filename)%(Extension)" />
     <Compile Include="../../Services/AuthenticatedApiClient.cs" Link="App/AuthenticatedApiClient.cs" />
     <Compile Include="../../Services/ISessionService.cs" Link="App/ISessionService.cs" />
+    <Compile Include="../../Services/IShellHost.cs" Link="App/IShellHost.cs" />
+    <Compile Include="../../ViewModels/SignOutViewModel.cs" Link="App/SignOutViewModel.cs" />
     <Compile Include="../../Helpers/ApiSettings.cs" Link="App/ApiSettings.cs" />
   </ItemGroup>
 

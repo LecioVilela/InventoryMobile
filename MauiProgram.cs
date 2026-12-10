@@ -69,6 +69,9 @@ public static class MauiProgram
             services.GetRequiredService<ISessionService>(),
             persistSession: useRealLogin));
         builder.Services.AddScoped<ISignupRepository, SignupRepository>();
+        builder.Services.AddSingleton<IShellHost, ShellHost>();
+        builder.Services.AddSingleton<SignOutViewModel>();
+        builder.Services.AddSingleton<AppShell>();
 
 #if DEBUG
         builder.Logging.AddDebug();

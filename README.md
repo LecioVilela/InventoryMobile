@@ -5,6 +5,7 @@ Aplicativo .NET MAUI (.NET 10) para gerenciar o inventário. Consome a [Inventor
 ## Funcionalidades
 
 - Login real contra a API, com validação da sessão em `GET /api/users/me` antes de abrir a Home.
+- Navegação: após o login, o título é **Categories** e o menu lateral (☰) tem **Sign out**, que pede confirmação, apaga a sessão e volta ao login. O menu não aparece na tela de login e já está pronto para receber novos módulos.
 - Categorias: a Home lista com paginação e filtros **All**, **Active** e **Inactive**, sem edição ao tocar nas linhas. **+ New category** cria; **Edit category** abre um seletor só com categorias ativas e depois o pop-up de edição (renomear ou desativar); categorias inativas têm o botão **Activate** na linha.
 - Nome duplicado, ao criar ou renomear, mostra um alerta central e reabre o pop-up com o nome digitado.
 - Validação do nome (até 80 caracteres) em tempo real nos pop-ups.

@@ -4,19 +4,37 @@
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:views="clr-namespace:InventoryMobile.Views"
+    xmlns:vm="clr-namespace:InventoryMobile.ViewModels"
+    x:DataType="vm:SignOutViewModel"
     Title="InventoryMobile"
-    FlyoutBehavior="Disabled">
+    FlyoutBehavior="Flyout">
+
+    <Shell.FlyoutHeader>
+        <Label Text="Inventory"
+               FontFamily="OpenSansSemibold"
+               FontSize="22"
+               Padding="20,24,20,12"
+               SemanticProperties.HeadingLevel="Level1" />
+    </Shell.FlyoutHeader>
 
     <ShellContent
         Title="Login"
         ContentTemplate="{DataTemplate views:LoginPage}"
         Route="LoginPage"
+        Shell.FlyoutBehavior="Disabled"
+        FlyoutItemIsVisible="False"
         Shell.NavBarIsVisible="False" />
 
     <ShellContent
-        Title="Inventory"
+        Title="Categories"
         ContentTemplate="{DataTemplate views:HomePage}"
-        Route="HomePage"
-        Shell.NavBarIsVisible="False" />
+        Route="HomePage" />
+
+    <Shell.FlyoutFooter>
+        <Button Text="Sign out"
+                Margin="16"
+                Command="{Binding SignOutCommand}"
+                IsEnabled="{Binding IsNotBusy}" />
+    </Shell.FlyoutFooter>
 
 </Shell>
