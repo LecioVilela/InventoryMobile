@@ -5,18 +5,18 @@ using InventoryMobile.ViewModels;
 namespace InventoryMobile.Tests;
 
 [TestFixture]
-public sealed class HomeViewModelEditTests
+public sealed class CategoriesViewModelEditTests
 {
     private static readonly CategoryItem Active = new(Guid.NewGuid(), "Books", true);
 
     private FakeRepository _repository = null!;
-    private HomeViewModel _viewModel = null!;
+    private CategoriesViewModel _viewModel = null!;
 
     [SetUp]
     public void SetUp()
     {
         _repository = new FakeRepository();
-        _viewModel = new HomeViewModel(_repository, canManageCategories: true);
+        _viewModel = new CategoriesViewModel(_repository, canManageCategories: true);
     }
 
     [Test]
@@ -108,6 +108,9 @@ public sealed class HomeViewModelEditTests
 
     private sealed class FakeRepository : ICategoryRepository
     {
+        public Task<CategorySummaryResponse> GetSummaryAsync(CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
         public List<string> Calls { get; } = [];
         public CategoryUpdateStatus Result { get; set; } = CategoryUpdateStatus.Saved;
         public Exception? Failure { get; set; }

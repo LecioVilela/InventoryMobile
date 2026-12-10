@@ -45,6 +45,7 @@ public static class MauiProgram
         builder.Services.AddTransient<MainViewModel>();
         builder.Services.AddTransient<MainPage>();
         builder.Services.AddTransient<LoginPage>();
+        builder.Services.AddTransient<CategoriesPage>();
         builder.Services.AddTransient<HomePage>();
 
 #if DEBUG && INVENTORY_LOGIN_MOCK
@@ -62,6 +63,9 @@ public static class MauiProgram
         builder.Services.AddScoped<ICurrentUserRepository, CurrentUserRepository>();
         builder.Services.AddScoped<ICategoryRepository, CategoryRepository>();
         builder.Services.AddTransient(services => new HomeViewModel(
+            services.GetRequiredService<ICurrentUserRepository>(),
+            services.GetRequiredService<ICategoryRepository>(), canLoad: useRealLogin));
+        builder.Services.AddTransient(services => new CategoriesViewModel(
             services.GetRequiredService<ICategoryRepository>(), canManageCategories: useRealLogin));
         builder.Services.AddTransient(services => new LoginViewModel(
             services.GetRequiredService<ILoginRepository>(),

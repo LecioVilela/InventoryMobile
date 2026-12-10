@@ -5,8 +5,8 @@ Aplicativo .NET MAUI (.NET 10) para gerenciar o inventário. Consome a [Inventor
 ## Funcionalidades
 
 - Login real contra a API, com validação da sessão em `GET /api/users/me` antes de abrir a Home.
-- Navegação: após o login, o título é **Categories** e o menu lateral (☰) tem **Sign out**, que pede confirmação, apaga a sessão e volta ao login. O menu não aparece na tela de login e já está pronto para receber novos módulos.
-- Categorias: a Home lista com paginação e filtros **All**, **Active** e **Inactive**, sem edição ao tocar nas linhas. **+ New category** cria; **Edit category** abre um seletor só com categorias ativas e depois o pop-up de edição (renomear ou desativar); categorias inativas têm o botão **Activate** na linha.
+- Navegação: após o login o app abre a **Home** (saudação `Welcome, <nome>`, contadores de categorias ativas e inativas e atalhos dos módulos: **Categories** ativo; **Products**, **Stock** e **Suppliers** como "Coming soon"). O menu lateral (☰) tem **Home**, **Categories** e **Sign out**, que pede confirmação, apaga a sessão e volta ao login. O menu não aparece na tela de login e já está pronto para receber novos módulos. A saudação usa `userName` de `GET /api/users/me` e os contadores usam `GET /api/categories/summary`; se algum falhar (por exemplo, API ainda sem essas rotas), a Home mostra `Welcome` e `--`.
+- Categorias: a tela **Categories** lista com paginação e filtros **All**, **Active** e **Inactive**, sem edição ao tocar nas linhas. **+ New category** cria; **Edit category** abre um seletor só com categorias ativas e depois o pop-up de edição (renomear ou desativar); categorias inativas têm o botão **Activate** na linha.
 - Nome duplicado, ao criar ou renomear, mostra um alerta central e reabre o pop-up com o nome digitado.
 - Validação do nome (até 80 caracteres) em tempo real nos pop-ups.
 - Atualização da lista por gesto de puxar (iPhone) ou botão (desktop).

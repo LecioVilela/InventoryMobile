@@ -1,214 +1,53 @@
-using System.Collections.ObjectModel;
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using InventoryMobile.Models.Response;
 using InventoryMobile.Repositories.Categories;
+using InventoryMobile.Repositories.Users;
 
 namespace InventoryMobile.ViewModels;
 
 public sealed partial class HomeViewModel : BaseViewModel
 {
-    private readonly ICategoryRepository _categoryRepository;
-    private int _page;
+    private const string Welcome = "Welcome";
+    private const string Placeholder = "--";
 
-    public ObservableCollection<CategoryItem> Categories { get; } = [];
-    public bool CanManageCategories { get; }
-
-    [ObservableProperty]
-    private string selectedFilter = "All";
+    private readonly ICurrentUserRepository _currentUser;
+    private readonly ICategoryRepository _categories;
+    private readonly bool _canLoad;
 
     [ObservableProperty]
-    private string statusMessage = string.Empty;
+    private string greetingText = Welcome;
 
     [ObservableProperty]
-    private bool hasMore;
+    private string activeCountText = Placeholder;
 
     [ObservableProperty]
-    private bool isRefreshing;
+    private string inactiveCountText = Placeholder;
 
-    public HomeViewModel(ICategoryRepository categoryRepository, bool canManageCategories)
+    public HomeViewModel(ICurrentUserRepository currentUser, ICategoryRepository categories, bool canLoad)
     {
-        _categoryRepository = categoryRepository;
-        CanManageCategories = canManageCategories;
-        Title = "Categories";
-        if (!CanManageCategories)
-        {
-            StatusMessage = "Sign in with a real account to manage categories.";
-        }
+        _currentUser = currentUser;
+        _categories = categories;
+        _canLoad = canLoad;
+        Title = "Home";
     }
 
+    // Each call is independent: a failure in one leaves Home usable with the other's result.
     [RelayCommand]
-    private async Task RefreshAsync(CancellationToken cancellationToken)
+    public async Task LoadAsync(CancellationToken cancellationToken)
     {
-        try
-        {
-            await LoadAsync(1, cancellationToken);
-        }
-        finally
-        {
-            IsRefreshing = false;
-        }
-    }
-
-    [RelayCommand]
-    private async Task SelectFilterAsync(string? filter, CancellationToken cancellationToken)
-    {
-        if (!CanManageCategories || IsBusy || filter is not ("All" or "Active" or "Inactive")
-            || filter == SelectedFilter)
-        {
-            return;
-        }
-
-        SelectedFilter = filter;
-        Categories.Clear();
-        _page = 0;
-        HasMore = false;
-        await LoadAsync(1, cancellationToken);
-    }
-
-    [RelayCommand]
-    private Task LoadMoreAsync(CancellationToken cancellationToken) =>
-        HasMore ? LoadAsync(_page + 1, cancellationToken) : Task.CompletedTask;
-
-    public Task<CategoryPageResponse> LoadActivePageAsync(int page, CancellationToken cancellationToken = default) =>
-        _categoryRepository.GetPageAsync(page, true, cancellationToken);
-
-    // Returns Saved, DuplicateName (the caller shows the alert) or null when nothing was created.
-    public async Task<CategoryUpdateStatus?> CreateCategoryAsync(
-        string? name, CancellationToken cancellationToken = default)
-    {
-        if (!CanManageCategories || IsBusy)
-        {
-            return null;
-        }
-
-        if (!NewCategoryViewModel.IsValidName(name))
-        {
-            StatusMessage = NewCategoryViewModel.InvalidNameMessage;
-            return null;
-        }
-
-        IsBusy = true;
-        var created = false;
-        try
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            created = await _categoryRepository.CreateAsync(name.Trim(), cancellationToken);
-            if (!created)
-            {
-                return CategoryUpdateStatus.DuplicateName;
-            }
-
-            if (SelectedFilter == "Inactive")
-            {
-                SelectedFilter = "Active";
-                Categories.Clear();
-                _page = 0;
-                HasMore = false;
-            }
-
-            await ReadPageAsync(1, cancellationToken);
-            StatusMessage = "Category created.";
-            return CategoryUpdateStatus.Saved;
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            StatusMessage = created ? "Category created. Refresh to update the list." : string.Empty;
-        }
-        catch (Exception)
-        {
-            StatusMessage = created
-                ? "Category created, but the list could not be refreshed."
-                : "Unable to create the category. Please try again.";
-        }
-        finally
-        {
-            IsBusy = false;
-        }
-
-        return null;
-    }
-
-    // Returns the repository status, or null when nothing was attempted or the call failed.
-    public async Task<CategoryUpdateStatus?> ApplyEditAsync(
-        CategoryItem category, CategoryEditResult edit, CancellationToken cancellationToken = default)
-    {
-        if (!CanManageCategories || IsBusy || edit.Action == CategoryEditAction.None)
-        {
-            return null;
-        }
-
-        IsBusy = true;
-        var saved = false;
-        var successMessage = string.Empty;
-        try
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            CategoryUpdateStatus status;
-            if (edit.Action == CategoryEditAction.Rename)
-            {
-                status = await _categoryRepository.RenameAsync(category.Id, edit.Name!, cancellationToken);
-                successMessage = "Category renamed.";
-            }
-            else
-            {
-                status = await _categoryRepository.SetStatusAsync(category.Id, !category.IsActive, cancellationToken);
-                successMessage = category.IsActive ? "Category deactivated." : "Category activated.";
-            }
-
-            if (status == CategoryUpdateStatus.DuplicateName)
-            {
-                return status;
-            }
-
-            saved = status == CategoryUpdateStatus.Saved;
-            await ReadPageAsync(1, cancellationToken);
-            StatusMessage = status switch
-            {
-                CategoryUpdateStatus.NotFound => "This category no longer exists. The list was refreshed.",
-                CategoryUpdateStatus.Changed => "The category changed elsewhere. The list was refreshed.",
-                _ => successMessage
-            };
-            return status;
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            StatusMessage = saved ? "Category updated. Refresh to update the list." : string.Empty;
-        }
-        catch (Exception)
-        {
-            StatusMessage = saved
-                ? "Category updated, but the list could not be refreshed."
-                : "Unable to update the category. Please try again.";
-        }
-        finally
-        {
-            IsBusy = false;
-        }
-
-        return null;
-    }
-
-    private async Task LoadAsync(int page, CancellationToken cancellationToken)
-    {
-        if (!CanManageCategories || IsBusy)
+        if (IsBusy || !_canLoad)
         {
             return;
         }
 
         IsBusy = true;
-        StatusMessage = "Loading categories…";
+        GreetingText = Welcome;
+        ActiveCountText = Placeholder;
+        InactiveCountText = Placeholder;
         try
         {
-            await ReadPageAsync(page, cancellationToken);
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            StatusMessage = string.Empty;
-        }
-        catch (Exception)
-        {
-            StatusMessage = "Unable to load categories. Please try again.";
+            await Task.WhenAll(LoadNameAsync(cancellationToken), LoadCountsAsync(cancellationToken));
         }
         finally
         {
@@ -216,39 +55,31 @@ public sealed partial class HomeViewModel : BaseViewModel
         }
     }
 
-    private async Task ReadPageAsync(int page, CancellationToken cancellationToken)
+    private async Task LoadNameAsync(CancellationToken cancellationToken)
     {
-        bool? active = SelectedFilter switch
+        try
         {
-            "Active" => true,
-            "Inactive" => false,
-            _ => null
-        };
-
-        var result = await _categoryRepository.GetPageAsync(page, active, cancellationToken);
-        cancellationToken.ThrowIfCancellationRequested();
-
-        if (page == 1)
-        {
-            Categories.Clear();
-        }
-
-        var existingIds = Categories.Select(category => category.Id).ToHashSet();
-        foreach (var category in result.Items)
-        {
-            if (existingIds.Add(category.Id))
+            var user = await _currentUser.GetAsync(cancellationToken);
+            if (!string.IsNullOrWhiteSpace(user.UserName))
             {
-                Categories.Add(category);
+                GreetingText = $"{Welcome}, {user.UserName.Trim()}";
             }
         }
-
-        _page = result.Page;
-        HasMore = result.HasNextPage;
-        StatusMessage = Categories.Count != 0 ? string.Empty : SelectedFilter switch
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            "Active" => "No active categories.",
-            "Inactive" => "No inactive categories.",
-            _ => "No categories yet."
-        };
+        }
+    }
+
+    private async Task LoadCountsAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            var summary = await _categories.GetSummaryAsync(cancellationToken);
+            ActiveCountText = summary.ActiveCount.ToString(CultureInfo.CurrentCulture);
+            InactiveCountText = summary.InactiveCount.ToString(CultureInfo.CurrentCulture);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+        }
     }
 }

@@ -32,6 +32,16 @@ public sealed class CategoryRepository(AuthenticatedApiClient client) : ICategor
             : throw new InvalidOperationException("The server returned an unexpected category page.");
     }
 
+    public async Task<CategorySummaryResponse> GetSummaryAsync(CancellationToken cancellationToken)
+    {
+        using var response = await client.SendAsync(HttpMethod.Get, "categories/summary", cancellationToken: cancellationToken);
+        var json = await response.ResponseMessage.Content.ReadAsStringAsync(cancellationToken);
+        return response.StatusCode == (int)HttpStatusCode.OK
+            && JsonSerializer.Deserialize<CategorySummaryResponse>(json) is { ActiveCount: >= 0, InactiveCount: >= 0 } summary
+            ? summary
+            : throw new InvalidOperationException("The category summary could not be loaded.");
+    }
+
     public async Task<bool> CreateAsync(string name, CancellationToken cancellationToken)
     {
         using var content = new StringContent(JsonSerializer.Serialize(new { name }), Encoding.UTF8, "application/json");

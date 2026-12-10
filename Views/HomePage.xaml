@@ -2,148 +2,68 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:vm="clr-namespace:InventoryMobile.ViewModels"
-             xmlns:models="clr-namespace:InventoryMobile.Models.Response"
              x:Class="InventoryMobile.Views.HomePage"
              x:DataType="vm:HomeViewModel"
              Title="{Binding Title}">
     <ContentPage.Resources>
-        <Style x:Key="CategoryFilterButton" TargetType="Button">
+        <Style x:Key="StatCard" TargetType="Border">
             <Setter Property="BackgroundColor"
                     Value="{AppThemeBinding Light={StaticResource Gray100}, Dark={StaticResource Gray600}}" />
-            <Setter Property="TextColor"
-                    Value="{AppThemeBinding Light={StaticResource Gray950}, Dark={StaticResource White}}" />
-            <Setter Property="CornerRadius" Value="20" />
-            <Setter Property="MinimumHeightRequest" Value="44" />
-            <Setter Property="Padding" Value="10,4" />
+            <Setter Property="StrokeThickness" Value="0" />
+            <Setter Property="Padding" Value="16" />
+            <Setter Property="StrokeShape" Value="RoundRectangle 14" />
+        </Style>
+        <Style x:Key="ShortcutCard" TargetType="Button">
+            <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
+            <Setter Property="TextColor" Value="{StaticResource White}" />
+            <Setter Property="CornerRadius" Value="14" />
+            <Setter Property="MinimumHeightRequest" Value="84" />
+            <Setter Property="FontSize" Value="16" />
         </Style>
     </ContentPage.Resources>
 
-    <Grid>
-        <Grid RowDefinitions="Auto,Auto,Auto,*,Auto"
-              RowSpacing="{OnIdiom Phone=10, Default=14}" MaximumWidthRequest="780">
-            <Grid.Padding>
+    <ScrollView>
+        <VerticalStackLayout Spacing="{OnIdiom Phone=16, Default=20}" MaximumWidthRequest="780">
+            <VerticalStackLayout.Padding>
                 <OnIdiom x:TypeArguments="Thickness" Phone="16,14,16,12" Default="24,20,24,16" />
-            </Grid.Padding>
-            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-                <Label Text="Categories"
-                       FontFamily="OpenSansSemibold"
-                       FontSize="{OnIdiom Phone=18, Default=22}"
-                       VerticalOptions="Center"
-                       SemanticProperties.HeadingLevel="Level2" />
-                <Button Grid.Column="1" Text="+ New category"
-                        FontSize="{OnIdiom Phone=14, Default=14}"
-                        IsVisible="{Binding CanManageCategories}" IsEnabled="{Binding IsNotBusy}"
-                        Clicked="OnNewCategoryClicked" />
-                <Button Grid.Column="2" Text="Edit category"
-                        FontSize="{OnIdiom Phone=14, Default=14}"
-                        IsVisible="{Binding CanManageCategories}" IsEnabled="{Binding IsNotBusy}"
-                        Clicked="OnEditCategoryClicked" />
+            </VerticalStackLayout.Padding>
+
+            <Label Text="{Binding GreetingText}"
+                   FontFamily="OpenSansSemibold"
+                   FontSize="{OnIdiom Phone=22, Default=28}"
+                   SemanticProperties.HeadingLevel="Level1" />
+
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                <Border Style="{StaticResource StatCard}">
+                    <VerticalStackLayout Spacing="2">
+                        <Label Text="{Binding ActiveCountText}" FontFamily="OpenSansSemibold" FontSize="28"
+                               SemanticProperties.Description="Active categories" />
+                        <Label Text="Active categories" FontSize="13" />
+                    </VerticalStackLayout>
+                </Border>
+                <Border Grid.Column="1" Style="{StaticResource StatCard}">
+                    <VerticalStackLayout Spacing="2">
+                        <Label Text="{Binding InactiveCountText}" FontFamily="OpenSansSemibold" FontSize="28"
+                               SemanticProperties.Description="Inactive categories" />
+                        <Label Text="Inactive categories" FontSize="13" />
+                    </VerticalStackLayout>
+                </Border>
             </Grid>
 
-            <Grid Grid.Row="1" ColumnDefinitions="*,*,*" ColumnSpacing="8"
-                  IsVisible="{Binding CanManageCategories}" IsEnabled="{Binding IsNotBusy}">
-                <Button Text="All" Style="{StaticResource CategoryFilterButton}"
-                        Command="{Binding SelectFilterCommand}" CommandParameter="All">
-                    <Button.Triggers>
-                        <DataTrigger TargetType="Button" Binding="{Binding SelectedFilter}" Value="All">
-                            <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
-                            <Setter Property="TextColor" Value="{StaticResource White}" />
-                        </DataTrigger>
-                    </Button.Triggers>
-                </Button>
-                <Button Grid.Column="1" Text="Active" Style="{StaticResource CategoryFilterButton}"
-                        Command="{Binding SelectFilterCommand}" CommandParameter="Active">
-                    <Button.Triggers>
-                        <DataTrigger TargetType="Button" Binding="{Binding SelectedFilter}" Value="Active">
-                            <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
-                            <Setter Property="TextColor" Value="{StaticResource White}" />
-                        </DataTrigger>
-                    </Button.Triggers>
-                </Button>
-                <Button Grid.Column="2" Text="Inactive" Style="{StaticResource CategoryFilterButton}"
-                        Command="{Binding SelectFilterCommand}" CommandParameter="Inactive">
-                    <Button.Triggers>
-                        <DataTrigger TargetType="Button" Binding="{Binding SelectedFilter}" Value="Inactive">
-                            <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
-                            <Setter Property="TextColor" Value="{StaticResource White}" />
-                        </DataTrigger>
-                    </Button.Triggers>
-                </Button>
-            </Grid>
+            <Label Text="Modules"
+                   FontFamily="OpenSansSemibold"
+                   FontSize="18"
+                   SemanticProperties.HeadingLevel="Level2" />
 
-            <Grid Grid.Row="2" ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}"
-                                   WidthRequest="20" HeightRequest="20">
-                    <ActivityIndicator.Triggers>
-                        <DataTrigger TargetType="ActivityIndicator" Binding="{Binding IsRefreshing}" Value="True">
-                            <Setter Property="IsVisible" Value="False" />
-                        </DataTrigger>
-                    </ActivityIndicator.Triggers>
-                </ActivityIndicator>
-                <Label Grid.Column="1" Text="{Binding StatusMessage}" VerticalOptions="Center">
-                    <Label.Triggers>
-                        <DataTrigger TargetType="Label" Binding="{Binding StatusMessage}" Value="">
-                            <Setter Property="IsVisible" Value="False" />
-                        </DataTrigger>
-                    </Label.Triggers>
-                </Label>
+            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="12">
+                <Button Text="Categories" Style="{StaticResource ShortcutCard}" Clicked="OnCategoriesClicked" />
+                <Button Grid.Column="1" Text="Products&#10;Coming soon"
+                        Style="{StaticResource ShortcutCard}" IsEnabled="False" />
+                <Button Grid.Row="1" Text="Stock&#10;Coming soon"
+                        Style="{StaticResource ShortcutCard}" IsEnabled="False" />
+                <Button Grid.Row="1" Grid.Column="1" Text="Suppliers&#10;Coming soon"
+                        Style="{StaticResource ShortcutCard}" IsEnabled="False" />
             </Grid>
-
-            <RefreshView Grid.Row="3" IsVisible="{Binding CanManageCategories}"
-                         Command="{Binding RefreshCommand}"
-                         IsRefreshing="{Binding IsRefreshing, Mode=TwoWay}"
-                         RefreshColor="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}">
-                <CollectionView ItemsSource="{Binding Categories}"
-                                SelectionMode="None">
-                    <CollectionView.ItemsLayout>
-                        <LinearItemsLayout Orientation="Vertical" ItemSpacing="8" />
-                    </CollectionView.ItemsLayout>
-                    <CollectionView.ItemTemplate>
-                        <DataTemplate x:DataType="models:CategoryItem">
-                            <Border Padding="14,12" StrokeThickness="1" StrokeShape="RoundRectangle 12"
-                                    Stroke="{AppThemeBinding Light={StaticResource Gray200}, Dark={StaticResource Gray600}}"
-                                    BackgroundColor="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource Gray900}}">
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                                    <Label Text="{Binding Name}" FontFamily="OpenSansSemibold"
-                                           VerticalOptions="Center" LineBreakMode="TailTruncation"
-                                           SemanticProperties.Description="{Binding Name}" />
-                                    <HorizontalStackLayout Grid.Column="1" Spacing="10">
-                                        <Label Text="Inactive" VerticalOptions="Center"
-                                               TextColor="{AppThemeBinding Light={StaticResource Gray500}, Dark={StaticResource Gray300}}">
-                                            <Label.Triggers>
-                                                <DataTrigger TargetType="Label" Binding="{Binding IsActive}" Value="True">
-                                                    <Setter Property="Text" Value="Active" />
-                                                    <Setter Property="TextColor"
-                                                            Value="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}" />
-                                                </DataTrigger>
-                                            </Label.Triggers>
-                                        </Label>
-                                        <Button Text="Activate" FontSize="13" Padding="12,0"
-                                                MinimumHeightRequest="36" HeightRequest="36"
-                                                SemanticProperties.Hint="Reactivates this category"
-                                                Clicked="OnActivateClicked">
-                                            <Button.Triggers>
-                                                <DataTrigger TargetType="Button" Binding="{Binding IsActive}" Value="True">
-                                                    <Setter Property="IsVisible" Value="False" />
-                                                </DataTrigger>
-                                            </Button.Triggers>
-                                        </Button>
-                                    </HorizontalStackLayout>
-                                </Grid>
-                            </Border>
-                        </DataTemplate>
-                    </CollectionView.ItemTemplate>
-                </CollectionView>
-            </RefreshView>
-
-            <Grid Grid.Row="4" ColumnDefinitions="Auto,*,Auto"
-                  IsVisible="{Binding CanManageCategories}" IsEnabled="{Binding IsNotBusy}">
-                <Button Text="Refresh" Style="{StaticResource CategoryFilterButton}"
-                        IsVisible="{OnIdiom Phone=False, Default=True}"
-                        Command="{Binding RefreshCommand}" />
-                <Button Grid.Column="2" Text="Load more" Style="{StaticResource CategoryFilterButton}"
-                        IsVisible="{Binding HasMore}" Command="{Binding LoadMoreCommand}" />
-            </Grid>
-        </Grid>
-    </Grid>
+        </VerticalStackLayout>
+    </ScrollView>
 </ContentPage>

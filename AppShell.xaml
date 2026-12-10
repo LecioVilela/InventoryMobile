@@ -26,9 +26,14 @@
         Shell.NavBarIsVisible="False" />
 
     <ShellContent
-        Title="Categories"
+        Title="Home"
         ContentTemplate="{DataTemplate views:HomePage}"
         Route="HomePage" />
+
+    <ShellContent
+        Title="Categories"
+        ContentTemplate="{DataTemplate views:CategoriesPage}"
+        Route="CategoriesPage" />
 
     <Shell.FlyoutFooter>
         <Button Text="Sign out"

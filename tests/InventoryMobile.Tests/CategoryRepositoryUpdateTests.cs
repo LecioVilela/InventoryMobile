@@ -44,6 +44,26 @@ public sealed class CategoryRepositoryUpdateTests
     }
 
     [Test]
+    public async Task GetSummaryAsync_ParsesCounts()
+    {
+        _http.RespondWithJson(new { activeCount = 12, inactiveCount = 3 });
+
+        var summary = await _repository.GetSummaryAsync(CancellationToken.None);
+
+        Assert.That(summary.ActiveCount, Is.EqualTo(12));
+        Assert.That(summary.InactiveCount, Is.EqualTo(3));
+        _http.ShouldHaveMadeACall().WithVerb(HttpMethod.Get).WithUrlPattern("https://localhost:7081/api/categories/summary");
+    }
+
+    [Test]
+    public void GetSummaryAsync_NotFound_Throws()
+    {
+        _http.RespondWith("", 404);
+
+        Assert.ThrowsAsync<FlurlHttpException>(() => _repository.GetSummaryAsync(CancellationToken.None));
+    }
+
+    [Test]
     public async Task RenameAsync_SendsCurrentEtagInIfMatch_ReturnsSaved()
     {
         _http.RespondWithJson(new { id = CategoryId, name = "Old", isActive = true }, 200, new { ETag = Etag });
