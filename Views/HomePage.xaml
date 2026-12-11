@@ -8,9 +8,6 @@
              Title="{Binding Title}">
     <ContentPage.Resources>
         <Style x:Key="ShortcutCard" TargetType="Button">
-            <Setter Property="Margin" Value="6" />
-            <Setter Property="FlexLayout.Basis" Value="150" />
-            <Setter Property="FlexLayout.Grow" Value="1" />
             <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
             <Setter Property="TextColor" Value="{StaticResource White}" />
             <Setter Property="CornerRadius" Value="14" />
@@ -36,13 +33,14 @@
                    FontSize="18"
                    SemanticProperties.HeadingLevel="Level2" />
 
-            <FlexLayout Wrap="Wrap" AlignItems="Stretch" Margin="-6">
+            <Grid x:Name="ModuleGrid" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto"
+                  ColumnSpacing="12" RowSpacing="12" SizeChanged="OnModuleGridSizeChanged">
                 <Button Text="Categories ›" ImageSource="home_categories.png" SemanticProperties.Description="Categories" Style="{StaticResource ShortcutCard}" Clicked="OnCategoriesClicked" />
-                <Button Text="Products ›" ImageSource="home_products.png" SemanticProperties.Description="Products" Style="{StaticResource ShortcutCard}" Clicked="OnModuleClicked" CommandParameter="Products" />
-                <Button Text="Stock ›" ImageSource="home_stock.png" SemanticProperties.Description="Stock" Style="{StaticResource ShortcutCard}" Clicked="OnModuleClicked" CommandParameter="Stock"
+                <Button Grid.Column="1" Text="Products ›" ImageSource="home_products.png" SemanticProperties.Description="Products" Style="{StaticResource ShortcutCard}" Clicked="OnModuleClicked" CommandParameter="Products" />
+                <Button x:Name="StockShortcut" Grid.Row="1" Text="Stock ›" ImageSource="home_stock.png" SemanticProperties.Description="Stock" Style="{StaticResource ShortcutCard}" Clicked="OnModuleClicked" CommandParameter="Stock"
                         BackgroundColor="#145D67" TextColor="White" />
-                <Button Text="Suppliers ›" ImageSource="home_suppliers.png" SemanticProperties.Description="Suppliers" Style="{StaticResource ShortcutCard}" Clicked="OnModuleClicked" CommandParameter="Suppliers" />
-            </FlexLayout>
+                <Button x:Name="SuppliersShortcut" Grid.Row="1" Grid.Column="1" Text="Suppliers ›" ImageSource="home_suppliers.png" SemanticProperties.Description="Suppliers" Style="{StaticResource ShortcutCard}" Clicked="OnModuleClicked" CommandParameter="Suppliers" />
+            </Grid>
 
             <VerticalStackLayout x:Name="StockAttention" Spacing="8" IsVisible="False">
                 <Label Text="Needs attention" FontFamily="OpenSansSemibold" FontSize="18"

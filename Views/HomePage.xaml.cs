@@ -6,6 +6,7 @@ namespace InventoryMobile.Views;
 public partial class HomePage : ContentPage
 {
     internal const string CategoriesRoute = "CategoriesFromHome";
+    private const double MinimumWideCardWidth = 150;
     private readonly HomeViewModel _viewModel;
 
     private readonly ModuleRepository _modules;
@@ -47,6 +48,36 @@ public partial class HomePage : ContentPage
     {
         _dashboardLoad?.Cancel();
         base.OnDisappearing();
+    }
+
+    private void OnModuleGridSizeChanged(object? sender, EventArgs e)
+    {
+        var wideLayout = ModuleGrid.Width >= 4 * MinimumWideCardWidth + 3 * ModuleGrid.ColumnSpacing;
+        if (wideLayout == (ModuleGrid.ColumnDefinitions.Count == 4))
+        {
+            return;
+        }
+
+        if (wideLayout)
+        {
+            ModuleGrid.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+            ModuleGrid.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+            Grid.SetRow(StockShortcut, 0);
+            Grid.SetRow(SuppliersShortcut, 0);
+            Grid.SetColumn(StockShortcut, 2);
+            Grid.SetColumn(SuppliersShortcut, 3);
+            ModuleGrid.RowDefinitions.RemoveAt(1);
+        }
+        else
+        {
+            ModuleGrid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            Grid.SetColumn(StockShortcut, 0);
+            Grid.SetColumn(SuppliersShortcut, 1);
+            Grid.SetRow(StockShortcut, 1);
+            Grid.SetRow(SuppliersShortcut, 1);
+            ModuleGrid.ColumnDefinitions.RemoveAt(3);
+            ModuleGrid.ColumnDefinitions.RemoveAt(2);
+        }
     }
 
     private async Task LoadStockAttentionAsync(CancellationToken token)
