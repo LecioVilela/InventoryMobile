@@ -1,5 +1,4 @@
 using InventoryMobile.Models.Response;
-using InventoryMobile.Repositories.Categories;
 using InventoryMobile.Repositories.Users;
 using InventoryMobile.ViewModels;
 
@@ -9,27 +8,24 @@ namespace InventoryMobile.Tests;
 public sealed class HomeViewModelTests
 {
     private FakeUser _user = null!;
-    private FakeCategories _categories = null!;
 
     [SetUp]
     public void SetUp()
     {
         _user = new FakeUser(new CurrentUserResponse(Guid.NewGuid(), "Ana Silva"));
-        _categories = new FakeCategories(new CategorySummaryResponse(12, 3));
     }
 
-    private HomeViewModel Create(bool canLoad = true) => new(_user, _categories, canLoad);
+
+    private HomeViewModel Create(bool canLoad = true) => new(_user, canLoad);
 
     [Test]
-    public async Task LoadAsync_Success_ShowsNameAndCounts()
+    public async Task LoadAsync_Success_ShowsName()
     {
         var viewModel = Create();
 
         await viewModel.LoadCommand.ExecuteAsync(null);
 
         Assert.That(viewModel.GreetingText, Is.EqualTo("Welcome, Ana Silva"));
-        Assert.That(viewModel.ActiveCountText, Is.EqualTo("12"));
-        Assert.That(viewModel.InactiveCountText, Is.EqualTo("3"));
         Assert.That(viewModel.Title, Is.EqualTo("Home"));
     }
 
@@ -47,21 +43,7 @@ public sealed class HomeViewModelTests
     }
 
     [Test]
-    public async Task LoadAsync_SummaryFails_KeepsDashesAndGreeting()
-    {
-        _categories.Fail = true;
-        var viewModel = Create();
-
-        await viewModel.LoadCommand.ExecuteAsync(null);
-
-        Assert.That(viewModel.GreetingText, Is.EqualTo("Welcome, Ana Silva"));
-        Assert.That(viewModel.ActiveCountText, Is.EqualTo("--"));
-        Assert.That(viewModel.InactiveCountText, Is.EqualTo("--"));
-        Assert.That(viewModel.IsBusy, Is.False);
-    }
-
-    [Test]
-    public async Task LoadAsync_CurrentUserFails_StillLoadsCounts()
+    public async Task LoadAsync_CurrentUserFails_FallsBackToWelcome()
     {
         _user.Fail = true;
         var viewModel = Create();
@@ -69,7 +51,6 @@ public sealed class HomeViewModelTests
         await viewModel.LoadCommand.ExecuteAsync(null);
 
         Assert.That(viewModel.GreetingText, Is.EqualTo("Welcome"));
-        Assert.That(viewModel.ActiveCountText, Is.EqualTo("12"));
     }
 
     [Test]
@@ -80,15 +61,13 @@ public sealed class HomeViewModelTests
         await viewModel.LoadCommand.ExecuteAsync(null);
 
         Assert.That(_user.Calls, Is.Zero);
-        Assert.That(_categories.Calls, Is.Zero);
-        Assert.That(viewModel.ActiveCountText, Is.EqualTo("--"));
     }
 
     [Test]
     public async Task LoadAsync_WhileRunning_SecondCallIgnored()
     {
         var gate = new TaskCompletionSource();
-        _categories.Gate = gate.Task;
+        _user.Gate = gate.Task;
         var viewModel = Create();
 
         var first = viewModel.LoadCommand.ExecuteAsync(null);
@@ -96,7 +75,6 @@ public sealed class HomeViewModelTests
         gate.SetResult();
         await first;
 
-        Assert.That(_categories.Calls, Is.EqualTo(1));
         Assert.That(_user.Calls, Is.EqualTo(1));
     }
 
@@ -107,52 +85,26 @@ public sealed class HomeViewModelTests
         await viewModel.LoadCommand.ExecuteAsync(null);
 
         _user.Response = new CurrentUserResponse(Guid.NewGuid(), "Bruno");
-        _categories.Fail = true;
         await viewModel.LoadCommand.ExecuteAsync(null);
 
         Assert.That(viewModel.GreetingText, Is.EqualTo("Welcome, Bruno"));
-        Assert.That(viewModel.ActiveCountText, Is.EqualTo("--"));
     }
 
     private sealed class FakeUser(CurrentUserResponse response) : ICurrentUserRepository
     {
         public CurrentUserResponse Response { get; set; } = response;
         public bool Fail { get; set; }
-        public int Calls { get; private set; }
-
-        public Task<CurrentUserResponse> GetAsync(CancellationToken cancellationToken = default)
-        {
-            Calls++;
-            return Fail ? Task.FromException<CurrentUserResponse>(new InvalidOperationException()) : Task.FromResult(Response);
-        }
-    }
-
-    private sealed class FakeCategories(CategorySummaryResponse summary) : ICategoryRepository
-    {
-        public bool Fail { get; set; }
         public Task? Gate { get; set; }
         public int Calls { get; private set; }
 
-        public async Task<CategorySummaryResponse> GetSummaryAsync(CancellationToken cancellationToken)
+        public async Task<CurrentUserResponse> GetAsync(CancellationToken cancellationToken = default)
         {
             Calls++;
             if (Gate is not null)
             {
                 await Gate;
             }
-
-            return Fail ? throw new InvalidOperationException() : summary;
+            return Fail ? throw new InvalidOperationException() : Response;
         }
-
-        public Task<CategoryPageResponse> GetPageAsync(int page, bool? isActive, CancellationToken cancellationToken) =>
-            throw new NotSupportedException();
-
-        public Task<bool> CreateAsync(string name, CancellationToken cancellationToken) => throw new NotSupportedException();
-
-        public Task<CategoryUpdateStatus> RenameAsync(Guid id, string name, CancellationToken cancellationToken) =>
-            throw new NotSupportedException();
-
-        public Task<CategoryUpdateStatus> SetStatusAsync(Guid id, bool isActive, CancellationToken cancellationToken) =>
-            throw new NotSupportedException();
     }
 }

@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using InventoryMobile.Models.Response;
@@ -13,6 +14,11 @@ public sealed partial class CategoriesViewModel : BaseViewModel
 
     public ObservableCollection<CategoryItem> Categories { get; } = [];
     public bool CanManageCategories { get; }
+    public bool CanEditCategories => CanManageCategories && HasEditableCategories && IsNotBusy;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanEditCategories))]
+    private bool hasEditableCategories;
 
     [ObservableProperty]
     private string selectedFilter = "All";
@@ -26,6 +32,15 @@ public sealed partial class CategoriesViewModel : BaseViewModel
     [ObservableProperty]
     private bool isRefreshing;
 
+    [ObservableProperty]
+    private string allFilterText = "All";
+
+    [ObservableProperty]
+    private string activeFilterText = "Active";
+
+    [ObservableProperty]
+    private string inactiveFilterText = "Inactive";
+
     public CategoriesViewModel(ICategoryRepository categoryRepository, bool canManageCategories)
     {
         _categoryRepository = categoryRepository;
@@ -34,6 +49,15 @@ public sealed partial class CategoriesViewModel : BaseViewModel
         if (!CanManageCategories)
         {
             StatusMessage = "Sign in with a real account to manage categories.";
+        }
+    }
+
+    protected override void OnPropertyChanged(PropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+        if (e.PropertyName == nameof(IsBusy))
+        {
+            OnPropertyChanged(nameof(CanEditCategories));
         }
     }
 
@@ -244,11 +268,30 @@ public sealed partial class CategoriesViewModel : BaseViewModel
 
         _page = result.Page;
         HasMore = result.HasNextPage;
-        StatusMessage = Categories.Count != 0 ? string.Empty : SelectedFilter switch
+        if (page == 1)
         {
-            "Active" => "No active categories.",
-            "Inactive" => "No inactive categories.",
-            _ => "No categories yet."
-        };
+            await ReadSummaryAsync(cancellationToken);
+        }
+
+        StatusMessage = string.Empty;
+    }
+
+    private async Task ReadSummaryAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            var summary = await _categoryRepository.GetSummaryAsync(cancellationToken);
+            HasEditableCategories = summary.ActiveCount > 0;
+            AllFilterText = $"All · {(long)summary.ActiveCount + summary.InactiveCount}";
+            ActiveFilterText = $"Active · {summary.ActiveCount}";
+            InactiveFilterText = $"Inactive · {summary.InactiveCount}";
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            HasEditableCategories = Categories.Any(category => category.IsActive);
+            AllFilterText = "All";
+            ActiveFilterText = "Active";
+            InactiveFilterText = "Inactive";
+        }
     }
 }

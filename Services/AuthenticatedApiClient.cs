@@ -64,6 +64,12 @@ public sealed class AuthenticatedApiClient(
         {
             throw new OperationCanceledException(cancellationToken);
         }
+        catch (FlurlHttpException exception) when (exception.StatusCode == 401
+            && sessionService is SessionExpirationMonitor monitor)
+        {
+            await monitor.RejectAsync(accessToken);
+            throw;
+        }
     }
 
     private Uri ResolveDestination(string relativePath)

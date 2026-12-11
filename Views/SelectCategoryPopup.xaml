@@ -9,13 +9,13 @@
                x:DataType="vm:SelectCategoryViewModel"
                BackgroundColor="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource Gray900}}"
                WidthRequest="{OnIdiom Phone=300, Default=380}"
-               Padding="20">
+               Margin="12" Padding="20">
     <VerticalStackLayout Spacing="12">
-        <Label Text="Edit category"
+        <Label x:Name="PopupHeading" Text="Edit category"
                FontFamily="OpenSansSemibold"
                FontSize="22"
                SemanticProperties.HeadingLevel="Level2" />
-        <Label Text="Choose an active category to edit." />
+        <Label x:Name="PopupInstructions" Text="Choose an active category to edit." />
         <Label Text="{Binding StatusMessage}">
             <Label.Triggers>
                 <DataTrigger TargetType="Label" Binding="{Binding StatusMessage}" Value="">

@@ -29,7 +29,7 @@ public partial class CategoriesPage : ContentPage
 
     private async void OnEditCategoryClicked(object? sender, EventArgs e)
     {
-        if (_categoryPopupOpen || !_viewModel.CanManageCategories || _viewModel.IsBusy)
+        if (_categoryPopupOpen || !_viewModel.CanEditCategories)
         {
             return;
         }

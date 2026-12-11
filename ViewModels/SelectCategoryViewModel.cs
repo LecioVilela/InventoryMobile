@@ -6,7 +6,8 @@ using InventoryMobile.Models.Response;
 namespace InventoryMobile.ViewModels;
 
 public sealed partial class SelectCategoryViewModel(
-    Func<int, CancellationToken, Task<CategoryPageResponse>> loadPage) : ObservableObject
+    Func<int, CancellationToken, Task<CategoryPageResponse>> loadPage,
+    string emptyMessage = "No active categories to edit.") : ObservableObject
 {
     private int _page;
 
@@ -47,7 +48,7 @@ public sealed partial class SelectCategoryViewModel(
 
             _page = result.Page;
             HasMore = result.HasNextPage;
-            StatusMessage = Categories.Count == 0 ? "No active categories to edit." : string.Empty;
+            StatusMessage = Categories.Count == 0 ? emptyMessage : string.Empty;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

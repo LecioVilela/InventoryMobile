@@ -33,8 +33,10 @@
     <Compile Include="../../Models/Response/CurrentUserResponse.cs" Link="App/CurrentUserResponse.cs" />
     <Compile Include="../../Repositories/Users/ICurrentUserRepository.cs" Link="App/ICurrentUserRepository.cs" />
     <Compile Include="../../ViewModels/HomeViewModel.cs" Link="App/HomeViewModel.cs" />
+    <Compile Include="../../Repositories/Modules/*.cs" Link="App/Modules/%(Filename)%(Extension)" />
     <Compile Include="../../Repositories/Categories/*.cs" Link="App/Categories/%(Filename)%(Extension)" />
     <Compile Include="../../Services/AuthenticatedApiClient.cs" Link="App/AuthenticatedApiClient.cs" />
+    <Compile Include="../../Services/SessionExpirationMonitor.cs" Link="App/SessionExpirationMonitor.cs" />
     <Compile Include="../../Services/ISessionService.cs" Link="App/ISessionService.cs" />
     <Compile Include="../../Services/IShellHost.cs" Link="App/IShellHost.cs" />
     <Compile Include="../../ViewModels/SignOutViewModel.cs" Link="App/SignOutViewModel.cs" />

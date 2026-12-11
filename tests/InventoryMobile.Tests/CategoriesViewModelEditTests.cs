@@ -42,6 +42,50 @@ public sealed class CategoriesViewModelEditTests
     }
 
     [Test]
+    public async Task RefreshAsync_EmptyList_ShowsZeroCountsWithoutStatusMessage()
+    {
+        _repository.Items = [];
+
+        await _viewModel.RefreshCommand.ExecuteAsync(null);
+
+        Assert.That(_viewModel.Categories, Is.Empty);
+        Assert.That(_viewModel.AllFilterText, Is.EqualTo("All · 0"));
+        Assert.That(_viewModel.StatusMessage, Is.Empty);
+    }
+
+    [Test]
+    public async Task EditAvailability_RequiresAnActiveCategoryAndAnIdlePage()
+    {
+        Assert.That(_viewModel.CanEditCategories, Is.False);
+
+        _repository.Summary = new(0, 3);
+        await _viewModel.RefreshCommand.ExecuteAsync(null);
+        Assert.That(_viewModel.CanEditCategories, Is.False);
+
+        _repository.Summary = new(1, 2);
+        await _viewModel.RefreshCommand.ExecuteAsync(null);
+        Assert.That(_viewModel.CanEditCategories, Is.True);
+
+        _viewModel.IsBusy = true;
+        Assert.That(_viewModel.CanEditCategories, Is.False);
+    }
+
+    [Test]
+    public async Task ApplyEditAsync_StatusChange_RefreshesCounts()
+    {
+        _repository.Summary = new(2, 1);
+        await _viewModel.RefreshCommand.ExecuteAsync(null);
+        Assert.That(_viewModel.ActiveFilterText, Does.EndWith("2"));
+
+        _repository.Summary = new(1, 2);
+        await _viewModel.ApplyEditAsync(Active, new CategoryEditResult(CategoryEditAction.ToggleStatus));
+
+        Assert.That(_viewModel.ActiveFilterText, Does.EndWith("1"));
+        Assert.That(_viewModel.InactiveFilterText, Does.EndWith("2"));
+        Assert.That(_viewModel.AllFilterText, Does.EndWith("3"));
+    }
+
+    [Test]
     public async Task ApplyEditAsync_DuplicateName_ReturnsDuplicateWithoutRefreshing()
     {
         _repository.Result = CategoryUpdateStatus.DuplicateName;
@@ -109,9 +153,11 @@ public sealed class CategoriesViewModelEditTests
     private sealed class FakeRepository : ICategoryRepository
     {
         public Task<CategorySummaryResponse> GetSummaryAsync(CancellationToken cancellationToken) =>
-            throw new NotSupportedException();
+            Task.FromResult(Summary);
 
+        public CategorySummaryResponse Summary { get; set; } = new(0, 0);
         public List<string> Calls { get; } = [];
+        public IReadOnlyList<CategoryItem> Items { get; set; } = [Active];
         public CategoryUpdateStatus Result { get; set; } = CategoryUpdateStatus.Saved;
         public Exception? Failure { get; set; }
         public bool CreateResult { get; set; } = true;
@@ -119,7 +165,7 @@ public sealed class CategoriesViewModelEditTests
         public Task<CategoryPageResponse> GetPageAsync(int page, bool? isActive, CancellationToken cancellationToken)
         {
             Calls.Add($"page:{page}");
-            return Task.FromResult(new CategoryPageResponse([Active], page, false));
+            return Task.FromResult(new CategoryPageResponse(Items, page, false));
         }
 
         public Task<bool> CreateAsync(string name, CancellationToken cancellationToken) => Task.FromResult(CreateResult);

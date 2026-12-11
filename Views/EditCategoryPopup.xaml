@@ -8,35 +8,37 @@
                x:DataType="vm:EditCategoryViewModel"
                BackgroundColor="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource Gray900}}"
                WidthRequest="{OnIdiom Phone=280, Default=360}"
-               Padding="20">
-    <VerticalStackLayout Spacing="12">
-        <Label Text="Edit category"
-               FontFamily="OpenSansSemibold"
-               FontSize="22"
-               SemanticProperties.HeadingLevel="Level2" />
-        <Label Text="Category name" />
-        <Entry Text="{Binding Name, Mode=TwoWay}"
-               MaxLength="{x:Static vm:EditCategoryViewModel.MaxNameLength}"
-               ClearButtonVisibility="WhileEditing"
-               ReturnType="Done"
-               Completed="OnSaveClicked"
-               SemanticProperties.Description="Category name" />
-        <Label Text="{x:Static vm:EditCategoryViewModel.InvalidNameMessage}"
-               IsVisible="{Binding ShowValidationMessage}"
-               FontSize="13"
-               TextColor="{AppThemeBinding Light=#A4262C, Dark=#FF9A9F}" />
-        <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
-            <Button Text="Cancel" Clicked="OnCancelClicked"
-                    BackgroundColor="{AppThemeBinding Light={StaticResource Gray100}, Dark={StaticResource Gray600}}"
+               Margin="12" Padding="20">
+    <ScrollView>
+        <VerticalStackLayout Spacing="12">
+            <Label Text="Edit category"
+                   FontFamily="OpenSansSemibold"
+                   FontSize="22"
+                   SemanticProperties.HeadingLevel="Level2" />
+            <Label Text="Category name" />
+            <Entry Text="{Binding Name, Mode=TwoWay}"
+                   MaxLength="{x:Static vm:EditCategoryViewModel.MaxNameLength}"
+                   ClearButtonVisibility="WhileEditing"
+                   ReturnType="Done"
+                   Completed="OnSaveClicked"
+                   SemanticProperties.Description="Category name" />
+            <Label Text="{x:Static vm:EditCategoryViewModel.InvalidNameMessage}"
+                   IsVisible="{Binding ShowValidationMessage}"
+                   FontSize="13"
+                   TextColor="{AppThemeBinding Light=#A4262C, Dark=#FF9A9F}" />
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                <Button Text="Cancel" Clicked="OnCancelClicked"
+                        BackgroundColor="{AppThemeBinding Light={StaticResource Gray100}, Dark={StaticResource Gray600}}"
+                        TextColor="{AppThemeBinding Light={StaticResource Gray950}, Dark={StaticResource White}}" />
+                <Button Grid.Column="1" Text="Save"
+                        IsEnabled="{Binding CanSave}"
+                        Clicked="OnSaveClicked" />
+            </Grid>
+            <Button Text="{Binding StatusActionText}" Clicked="OnToggleStatusClicked"
+                    BackgroundColor="Transparent"
+                    BorderWidth="1"
+                    BorderColor="{AppThemeBinding Light={StaticResource Gray300}, Dark={StaticResource Gray500}}"
                     TextColor="{AppThemeBinding Light={StaticResource Gray950}, Dark={StaticResource White}}" />
-            <Button Grid.Column="1" Text="Save"
-                    IsEnabled="{Binding CanSave}"
-                    Clicked="OnSaveClicked" />
-        </Grid>
-        <Button Text="{Binding StatusActionText}" Clicked="OnToggleStatusClicked"
-                BackgroundColor="Transparent"
-                BorderWidth="1"
-                BorderColor="{AppThemeBinding Light={StaticResource Gray300}, Dark={StaticResource Gray500}}"
-                TextColor="{AppThemeBinding Light={StaticResource Gray950}, Dark={StaticResource White}}" />
-    </VerticalStackLayout>
+        </VerticalStackLayout>
+    </ScrollView>
 </toolkit:Popup>

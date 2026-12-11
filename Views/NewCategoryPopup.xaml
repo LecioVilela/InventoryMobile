@@ -9,36 +9,38 @@
                x:DataType="vm:NewCategoryViewModel"
                BackgroundColor="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource Gray900}}"
                WidthRequest="{OnIdiom Phone=280, Default=360}"
-               Padding="20">
-    <VerticalStackLayout Spacing="12">
-        <Label Text="New category"
-               FontFamily="OpenSansSemibold"
-               FontSize="22"
-               SemanticProperties.HeadingLevel="Level2" />
-        <Label Text="Category name" />
-        <Entry Text="{Binding Name, Mode=TwoWay}"
-               MaxLength="{x:Static vm:NewCategoryViewModel.MaxNameLength}"
-               ClearButtonVisibility="WhileEditing"
-               ReturnType="Done"
-               Completed="OnCreateClicked"
-               SemanticProperties.Description="Category name" />
-        <Label Text="{x:Static vm:NewCategoryViewModel.InvalidNameMessage}"
-               IsVisible="{Binding ShowValidationMessage}"
-               FontSize="13"
-               TextColor="{AppThemeBinding Light={StaticResource Gray500}, Dark={StaticResource Gray300}}">
-            <Label.Triggers>
-                <DataTrigger TargetType="Label" Binding="{Binding HasValidationError}" Value="True">
-                    <Setter Property="TextColor" Value="{AppThemeBinding Light=#A4262C, Dark=#FF9A9F}" />
-                </DataTrigger>
-            </Label.Triggers>
-        </Label>
-        <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
-            <Button Text="Cancel" Clicked="OnCancelClicked"
-                    BackgroundColor="{AppThemeBinding Light={StaticResource Gray100}, Dark={StaticResource Gray600}}"
-                    TextColor="{AppThemeBinding Light={StaticResource Gray950}, Dark={StaticResource White}}" />
-            <Button Grid.Column="1" Text="Create"
-                    IsEnabled="{Binding CanCreate}"
-                    Clicked="OnCreateClicked" />
-        </Grid>
-    </VerticalStackLayout>
+               Margin="12" Padding="20">
+    <ScrollView>
+        <VerticalStackLayout Spacing="12">
+            <Label Text="New category"
+                   FontFamily="OpenSansSemibold"
+                   FontSize="22"
+                   SemanticProperties.HeadingLevel="Level2" />
+            <Label Text="Category name" />
+            <Entry Text="{Binding Name, Mode=TwoWay}"
+                   MaxLength="{x:Static vm:NewCategoryViewModel.MaxNameLength}"
+                   ClearButtonVisibility="WhileEditing"
+                   ReturnType="Done"
+                   Completed="OnCreateClicked"
+                   SemanticProperties.Description="Category name" />
+            <Label Text="{x:Static vm:NewCategoryViewModel.InvalidNameMessage}"
+                   IsVisible="{Binding ShowValidationMessage}"
+                   FontSize="13"
+                   TextColor="{AppThemeBinding Light={StaticResource Gray500}, Dark={StaticResource Gray300}}">
+                <Label.Triggers>
+                    <DataTrigger TargetType="Label" Binding="{Binding HasValidationError}" Value="True">
+                        <Setter Property="TextColor" Value="{AppThemeBinding Light=#A4262C, Dark=#FF9A9F}" />
+                    </DataTrigger>
+                </Label.Triggers>
+            </Label>
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                <Button Text="Cancel" Clicked="OnCancelClicked"
+                        BackgroundColor="{AppThemeBinding Light={StaticResource Gray100}, Dark={StaticResource Gray600}}"
+                        TextColor="{AppThemeBinding Light={StaticResource Gray950}, Dark={StaticResource White}}" />
+                <Button Grid.Column="1" Text="Create"
+                        IsEnabled="{Binding CanCreate}"
+                        Clicked="OnCreateClicked" />
+            </Grid>
+        </VerticalStackLayout>
+    </ScrollView>
 </toolkit:Popup>

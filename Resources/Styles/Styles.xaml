@@ -131,7 +131,7 @@
         </Setter>
     </Style>
 
-    <Style TargetType="ImageButton">
+    <Style x:Key="ImageButtonBase" TargetType="ImageButton">
         <Setter Property="Opacity" Value="1" />
         <Setter Property="BorderColor" Value="Transparent"/>
         <Setter Property="BorderWidth" Value="0"/>
@@ -151,6 +151,16 @@
                 </VisualStateGroup>
             </VisualStateGroupList>
         </Setter>
+    </Style>
+
+    <Style TargetType="ImageButton" BasedOn="{StaticResource ImageButtonBase}" />
+
+    <Style x:Key="InventoryActionIcon" TargetType="ImageButton" BasedOn="{StaticResource ImageButtonBase}">
+        <Setter Property="WidthRequest" Value="44" />
+        <Setter Property="HeightRequest" Value="44" />
+        <Setter Property="Padding" Value="10" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
     </Style>
 
     <Style TargetType="Label">

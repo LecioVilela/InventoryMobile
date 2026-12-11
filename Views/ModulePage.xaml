@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:modules="clr-namespace:InventoryMobile.Repositories.Modules"
+             x:Class="InventoryMobile.Views.ModulePage">
+    <Grid MaximumWidthRequest="780" Padding="{OnIdiom Phone='16,14', Default='24,20'}"
+          RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="10">
+        <FlexLayout Wrap="Wrap" AlignItems="Center">
+            <Label x:Name="PageHeading" FontSize="22" FontFamily="OpenSansSemibold"
+                   FlexLayout.Grow="1" Margin="0,4,8,4" SemanticProperties.HeadingLevel="Level1" />
+            <ImageButton x:Name="NewButton" Source="inventory_add.png" Style="{StaticResource InventoryActionIcon}"
+                         Margin="0,4" Clicked="OnNewClicked" />
+        </FlexLayout>
+
+        <VerticalStackLayout x:Name="Filters" Grid.Row="1" Spacing="4">
+            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                <Button x:Name="AllFilter" Text="All" Clicked="OnFilterClicked" CommandParameter="All" Padding="5,4" />
+                <Button x:Name="ActiveFilter" Grid.Column="1" Text="Active" Clicked="OnFilterClicked" CommandParameter="Active" Padding="5,4" />
+                <Button x:Name="InactiveFilter" Grid.Column="2" Text="Inactive" Clicked="OnFilterClicked" CommandParameter="Inactive" Padding="5,4" />
+            </Grid>
+            <Button x:Name="OutOfStockFilter" Text="Out of stock" Clicked="OnFilterClicked"
+                    CommandParameter="OutOfStock" HorizontalOptions="Start" IsVisible="False" Padding="10,4" />
+        </VerticalStackLayout>
+
+        <Label x:Name="Message" Grid.Row="2" IsVisible="False" />
+
+        <RefreshView x:Name="Refresh" Grid.Row="3" Refreshing="OnRefreshing">
+            <CollectionView x:Name="Items" SelectionMode="None">
+                <CollectionView.ItemsLayout>
+                    <LinearItemsLayout Orientation="Vertical" ItemSpacing="8" />
+                </CollectionView.ItemsLayout>
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="modules:ModuleItem">
+                        <Border Padding="12" StrokeShape="RoundRectangle 12"
+                                Stroke="{AppThemeBinding Light={StaticResource Gray200}, Dark={StaticResource Gray600}}">
+                            <Border.Triggers>
+                                <DataTrigger TargetType="Border" Binding="{Binding NeedsAttention}" Value="True">
+                                    <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#FFF0F0, Dark=#3D2529}" />
+                                </DataTrigger>
+                            </Border.Triggers>
+                            <VerticalStackLayout Spacing="6">
+                                <Label Text="{Binding Heading}" FontFamily="OpenSansSemibold" />
+                                <Label Text="{Binding Details}" FontSize="13" />
+                                <Label Text="{Binding Status}" FontSize="13" />
+                                <FlexLayout Wrap="Wrap">
+                                    <ImageButton Source="inventory_edit.png" Style="{StaticResource InventoryActionIcon}"
+                                                 IsVisible="{Binding IsCatalog}" Clicked="OnEditClicked" Margin="0,0,8,4"
+                                                 SemanticProperties.Description="{Binding Name, StringFormat='Edit {0}'}"
+                                                 ToolTipProperties.Text="Edit" />
+                                    <Button Text="{Binding StatusAction}" IsVisible="{Binding IsCatalog}" Clicked="OnStatusClicked" Margin="0,0,8,4" MinimumHeightRequest="44" />
+                                    <Button Text="Update stock" IsVisible="{Binding IsStock}" Clicked="OnStockMovementClicked"
+                                            Margin="0,0,8,4" MinimumHeightRequest="44" />
+                                </FlexLayout>
+                            </VerticalStackLayout>
+                        </Border>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+        </RefreshView>
+
+        <Grid Grid.Row="4" ColumnDefinitions="Auto,*,Auto">
+            <Button x:Name="ReloadButton" Text="Refresh" IsVisible="{OnIdiom Phone=False, Default=True}" Clicked="OnReloadClicked" />
+            <Button x:Name="LoadMoreButton" Grid.Column="2" Text="Load more" IsVisible="False" Clicked="OnLoadMoreClicked" />
+        </Grid>
+    </Grid>
+</ContentPage>

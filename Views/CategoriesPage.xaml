@@ -24,25 +24,27 @@
             <Grid.Padding>
                 <OnIdiom x:TypeArguments="Thickness" Phone="16,14,16,12" Default="24,20,24,16" />
             </Grid.Padding>
-            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+            <FlexLayout Wrap="Wrap" AlignItems="Center">
                 <Label Text="Categories"
                        FontFamily="OpenSansSemibold"
                        FontSize="{OnIdiom Phone=18, Default=22}"
-                       VerticalOptions="Center"
+                       FlexLayout.Grow="1" Margin="0,4,8,4"
                        SemanticProperties.HeadingLevel="Level2" />
-                <Button Grid.Column="1" Text="+ New category"
-                        FontSize="{OnIdiom Phone=14, Default=14}"
-                        IsVisible="{Binding CanManageCategories}" IsEnabled="{Binding IsNotBusy}"
-                        Clicked="OnNewCategoryClicked" />
-                <Button Grid.Column="2" Text="Edit category"
-                        FontSize="{OnIdiom Phone=14, Default=14}"
-                        IsVisible="{Binding CanManageCategories}" IsEnabled="{Binding IsNotBusy}"
-                        Clicked="OnEditCategoryClicked" />
-            </Grid>
+                <ImageButton Source="inventory_add.png" Style="{StaticResource InventoryActionIcon}"
+                             Margin="0,4,8,4" SemanticProperties.Description="New category"
+                             ToolTipProperties.Text="New category"
+                             IsVisible="{Binding CanManageCategories}" IsEnabled="{Binding IsNotBusy}"
+                             Clicked="OnNewCategoryClicked" />
+                <ImageButton Source="inventory_edit.png" Style="{StaticResource InventoryActionIcon}"
+                             Margin="0,4,8,4" SemanticProperties.Description="Edit category"
+                             ToolTipProperties.Text="Edit category"
+                             IsVisible="{Binding CanManageCategories}" IsEnabled="{Binding CanEditCategories}"
+                             Clicked="OnEditCategoryClicked" />
+            </FlexLayout>
 
             <Grid Grid.Row="1" ColumnDefinitions="*,*,*" ColumnSpacing="8"
                   IsVisible="{Binding CanManageCategories}" IsEnabled="{Binding IsNotBusy}">
-                <Button Text="All" Style="{StaticResource CategoryFilterButton}"
+                <Button Text="{Binding AllFilterText}" Style="{StaticResource CategoryFilterButton}"
                         Command="{Binding SelectFilterCommand}" CommandParameter="All">
                     <Button.Triggers>
                         <DataTrigger TargetType="Button" Binding="{Binding SelectedFilter}" Value="All">
@@ -51,7 +53,7 @@
                         </DataTrigger>
                     </Button.Triggers>
                 </Button>
-                <Button Grid.Column="1" Text="Active" Style="{StaticResource CategoryFilterButton}"
+                <Button Grid.Column="1" Text="{Binding ActiveFilterText}" Style="{StaticResource CategoryFilterButton}"
                         Command="{Binding SelectFilterCommand}" CommandParameter="Active">
                     <Button.Triggers>
                         <DataTrigger TargetType="Button" Binding="{Binding SelectedFilter}" Value="Active">
@@ -60,7 +62,7 @@
                         </DataTrigger>
                     </Button.Triggers>
                 </Button>
-                <Button Grid.Column="2" Text="Inactive" Style="{StaticResource CategoryFilterButton}"
+                <Button Grid.Column="2" Text="{Binding InactiveFilterText}" Style="{StaticResource CategoryFilterButton}"
                         Command="{Binding SelectFilterCommand}" CommandParameter="Inactive">
                     <Button.Triggers>
                         <DataTrigger TargetType="Button" Binding="{Binding SelectedFilter}" Value="Inactive">

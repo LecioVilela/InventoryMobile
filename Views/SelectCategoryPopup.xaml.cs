@@ -9,10 +9,17 @@ public partial class SelectCategoryPopup : Popup<CategoryItem>
     private readonly SelectCategoryViewModel _viewModel;
     private bool _isClosing;
 
-    public SelectCategoryPopup(Func<int, CancellationToken, Task<CategoryPageResponse>> loadPage)
+    public SelectCategoryPopup(Func<int, CancellationToken, Task<CategoryPageResponse>> loadPage, string? heading = null)
     {
         InitializeComponent();
-        _viewModel = new SelectCategoryViewModel(loadPage);
+        if (heading is not null)
+        {
+            PopupHeading.Text = heading;
+            PopupInstructions.IsVisible = false;
+        }
+        _viewModel = heading is null
+            ? new SelectCategoryViewModel(loadPage)
+            : new SelectCategoryViewModel(loadPage, "No categories available.");
         BindingContext = _viewModel;
         Opened += async (_, _) => await _viewModel.LoadAsync(CancellationToken.None);
     }

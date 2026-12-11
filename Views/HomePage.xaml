@@ -2,23 +2,21 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:vm="clr-namespace:InventoryMobile.ViewModels"
+             xmlns:modules="clr-namespace:InventoryMobile.Repositories.Modules"
              x:Class="InventoryMobile.Views.HomePage"
              x:DataType="vm:HomeViewModel"
              Title="{Binding Title}">
     <ContentPage.Resources>
-        <Style x:Key="StatCard" TargetType="Border">
-            <Setter Property="BackgroundColor"
-                    Value="{AppThemeBinding Light={StaticResource Gray100}, Dark={StaticResource Gray600}}" />
-            <Setter Property="StrokeThickness" Value="0" />
-            <Setter Property="Padding" Value="16" />
-            <Setter Property="StrokeShape" Value="RoundRectangle 14" />
-        </Style>
         <Style x:Key="ShortcutCard" TargetType="Button">
+            <Setter Property="Margin" Value="6" />
+            <Setter Property="FlexLayout.Basis" Value="150" />
+            <Setter Property="FlexLayout.Grow" Value="1" />
             <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
             <Setter Property="TextColor" Value="{StaticResource White}" />
             <Setter Property="CornerRadius" Value="14" />
             <Setter Property="MinimumHeightRequest" Value="84" />
             <Setter Property="FontSize" Value="16" />
+            <Setter Property="ContentLayout" Value="Top,6" />
         </Style>
     </ContentPage.Resources>
 
@@ -33,37 +31,49 @@
                    FontSize="{OnIdiom Phone=22, Default=28}"
                    SemanticProperties.HeadingLevel="Level1" />
 
-            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-                <Border Style="{StaticResource StatCard}">
-                    <VerticalStackLayout Spacing="2">
-                        <Label Text="{Binding ActiveCountText}" FontFamily="OpenSansSemibold" FontSize="28"
-                               SemanticProperties.Description="Active categories" />
-                        <Label Text="Active categories" FontSize="13" />
-                    </VerticalStackLayout>
-                </Border>
-                <Border Grid.Column="1" Style="{StaticResource StatCard}">
-                    <VerticalStackLayout Spacing="2">
-                        <Label Text="{Binding InactiveCountText}" FontFamily="OpenSansSemibold" FontSize="28"
-                               SemanticProperties.Description="Inactive categories" />
-                        <Label Text="Inactive categories" FontSize="13" />
-                    </VerticalStackLayout>
-                </Border>
-            </Grid>
-
             <Label Text="Modules"
                    FontFamily="OpenSansSemibold"
                    FontSize="18"
                    SemanticProperties.HeadingLevel="Level2" />
 
-            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="12">
-                <Button Text="Categories" Style="{StaticResource ShortcutCard}" Clicked="OnCategoriesClicked" />
-                <Button Grid.Column="1" Text="Products&#10;Coming soon"
-                        Style="{StaticResource ShortcutCard}" IsEnabled="False" />
-                <Button Grid.Row="1" Text="Stock&#10;Coming soon"
-                        Style="{StaticResource ShortcutCard}" IsEnabled="False" />
-                <Button Grid.Row="1" Grid.Column="1" Text="Suppliers&#10;Coming soon"
-                        Style="{StaticResource ShortcutCard}" IsEnabled="False" />
-            </Grid>
+            <FlexLayout Wrap="Wrap" AlignItems="Stretch" Margin="-6">
+                <Button Text="Categories ›" ImageSource="home_categories.png" SemanticProperties.Description="Categories" Style="{StaticResource ShortcutCard}" Clicked="OnCategoriesClicked" />
+                <Button Text="Products ›" ImageSource="home_products.png" SemanticProperties.Description="Products" Style="{StaticResource ShortcutCard}" Clicked="OnModuleClicked" CommandParameter="Products" />
+                <Button Text="Stock ›" ImageSource="home_stock.png" SemanticProperties.Description="Stock" Style="{StaticResource ShortcutCard}" Clicked="OnModuleClicked" CommandParameter="Stock"
+                        BackgroundColor="#145D67" TextColor="White" />
+                <Button Text="Suppliers ›" ImageSource="home_suppliers.png" SemanticProperties.Description="Suppliers" Style="{StaticResource ShortcutCard}" Clicked="OnModuleClicked" CommandParameter="Suppliers" />
+            </FlexLayout>
+
+            <VerticalStackLayout x:Name="StockAttention" Spacing="8" IsVisible="False">
+                <Label Text="Needs attention" FontFamily="OpenSansSemibold" FontSize="18"
+                       SemanticProperties.HeadingLevel="Level2" />
+                <Button x:Name="OutOfStockShortcut" Clicked="OnOutOfStockClicked"
+                        BackgroundColor="{AppThemeBinding Light=#FFF0F0, Dark=#3D2529}"
+                        TextColor="{AppThemeBinding Light=#88232C, Dark=#FFD0D4}"
+                        MinimumHeightRequest="44" />
+            </VerticalStackLayout>
+
+            <VerticalStackLayout x:Name="RecentMovements" Spacing="8" IsVisible="False">
+                <Label Text="Recent movements" FontFamily="OpenSansSemibold" FontSize="18"
+                       SemanticProperties.HeadingLevel="Level2" />
+                <VerticalStackLayout x:Name="MovementList" Spacing="6">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="modules:RecentMovementResponse">
+                            <Border StrokeThickness="0" StrokeShape="RoundRectangle 12" Padding="12"
+                                    BackgroundColor="{AppThemeBinding Light={StaticResource Gray100}, Dark={StaticResource Gray600}}">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                    <VerticalStackLayout Spacing="2">
+                                        <Label Text="{Binding ProductName}" FontFamily="OpenSansSemibold" />
+                                        <Label Text="{Binding LocalTimeText}" FontSize="13" />
+                                    </VerticalStackLayout>
+                                    <Label Grid.Column="1" Text="{Binding QuantityText}" VerticalOptions="Center"
+                                           FontFamily="OpenSansSemibold" />
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+            </VerticalStackLayout>
         </VerticalStackLayout>
     </ScrollView>
 </ContentPage>

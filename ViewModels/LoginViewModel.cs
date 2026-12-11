@@ -117,6 +117,10 @@ namespace InventoryMobile.ViewModels
             try
             {
                 await _currentUserRepository.GetAsync(cancellationToken);
+                if (_sessionService is SessionExpirationMonitor monitor)
+                {
+                    await monitor.TrackAsync(accessToken);
+                }
                 return true;
             }
             catch (AuthenticationRequestException exception) when (exception.Failure == AuthenticationFailure.Unauthorized)
