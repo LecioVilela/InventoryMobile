@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Flurl.Http;
 using InventoryMobile.Models.Response;
 using InventoryMobile.Repositories.Categories;
 
@@ -153,9 +154,50 @@ public sealed partial class CategoriesViewModel : BaseViewModel
         return null;
     }
 
+    public async Task<CategorySnapshot?> PrepareEditAsync(CategoryItem category, CancellationToken cancellationToken = default)
+    {
+        if (!CanManageCategories || IsBusy)
+        {
+            return null;
+        }
+
+        IsBusy = true;
+        try
+        {
+            var snapshot = await _categoryRepository.GetForEditAsync(category.Id, cancellationToken);
+            if (snapshot.Category.IsActive != category.IsActive)
+            {
+                await ReadPageAsync(1, cancellationToken);
+                StatusMessage = "The category changed elsewhere. The list was refreshed.";
+                return null;
+            }
+
+            return snapshot;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return null;
+        }
+        catch (FlurlHttpException exception) when (exception.StatusCode == 404)
+        {
+            exception.Call.Response?.Dispose();
+            StatusMessage = "This category no longer exists. Refresh the list.";
+            return null;
+        }
+        catch (Exception)
+        {
+            StatusMessage = "Unable to load the category. Please try again.";
+            return null;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
     // Returns the repository status, or null when nothing was attempted or the call failed.
     public async Task<CategoryUpdateStatus?> ApplyEditAsync(
-        CategoryItem category, CategoryEditResult edit, CancellationToken cancellationToken = default)
+        CategorySnapshot snapshot, CategoryEditResult edit, CancellationToken cancellationToken = default)
     {
         if (!CanManageCategories || IsBusy || edit.Action == CategoryEditAction.None)
         {
@@ -168,15 +210,16 @@ public sealed partial class CategoriesViewModel : BaseViewModel
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
+            var category = snapshot.Category;
             CategoryUpdateStatus status;
             if (edit.Action == CategoryEditAction.Rename)
             {
-                status = await _categoryRepository.RenameAsync(category.Id, edit.Name!, cancellationToken);
+                status = await _categoryRepository.RenameAsync(snapshot, edit.Name!, cancellationToken);
                 successMessage = "Category renamed.";
             }
             else
             {
-                status = await _categoryRepository.SetStatusAsync(category.Id, !category.IsActive, cancellationToken);
+                status = await _categoryRepository.SetStatusAsync(snapshot, !category.IsActive, cancellationToken);
                 successMessage = category.IsActive ? "Category deactivated." : "Category activated.";
             }
 
@@ -186,7 +229,15 @@ public sealed partial class CategoriesViewModel : BaseViewModel
             }
 
             saved = status == CategoryUpdateStatus.Saved;
-            await ReadPageAsync(1, cancellationToken);
+            try
+            {
+                await ReadPageAsync(1, cancellationToken);
+            }
+            catch (Exception) when (status == CategoryUpdateStatus.Changed && !cancellationToken.IsCancellationRequested)
+            {
+                StatusMessage = "The category changed elsewhere. Refresh the list.";
+                return status;
+            }
             StatusMessage = status switch
             {
                 CategoryUpdateStatus.NotFound => "This category no longer exists. The list was refreshed.",

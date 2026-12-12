@@ -8,11 +8,14 @@
         <FlexLayout Wrap="Wrap" AlignItems="Center">
             <Label x:Name="PageHeading" FontSize="22" FontFamily="OpenSansSemibold"
                    FlexLayout.Grow="1" Margin="0,4,8,4" SemanticProperties.HeadingLevel="Level1" />
+            <Button x:Name="HistoryButton" Text="History" IsVisible="False" Clicked="OnHistoryClicked" />
             <ImageButton x:Name="NewButton" Source="inventory_add.png" Style="{StaticResource InventoryActionIcon}"
                          Margin="0,4" Clicked="OnNewClicked" />
         </FlexLayout>
 
         <VerticalStackLayout x:Name="Filters" Grid.Row="1" Spacing="4">
+            <SearchBar x:Name="ProductSearch" Placeholder="Search products" MaxLength="80"
+                       IsVisible="False" SearchButtonPressed="OnSearchPressed" />
             <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
                 <Button x:Name="AllFilter" Text="All" Clicked="OnFilterClicked" CommandParameter="All" Padding="5,4" />
                 <Button x:Name="ActiveFilter" Grid.Column="1" Text="Active" Clicked="OnFilterClicked" CommandParameter="Active" Padding="5,4" />
@@ -20,6 +23,8 @@
             </Grid>
             <Button x:Name="OutOfStockFilter" Text="Out of stock" Clicked="OnFilterClicked"
                     CommandParameter="OutOfStock" HorizontalOptions="Start" IsVisible="False" Padding="10,4" />
+            <Button x:Name="LowStockFilter" Text="Low stock" Clicked="OnFilterClicked"
+                    CommandParameter="LowStock" HorizontalOptions="Start" IsVisible="False" Padding="10,4" />
         </VerticalStackLayout>
 
         <Label x:Name="Message" Grid.Row="2" IsVisible="False" />
@@ -48,6 +53,9 @@
                                                  SemanticProperties.Description="{Binding Name, StringFormat='Edit {0}'}"
                                                  ToolTipProperties.Text="Edit" />
                                     <Button Text="{Binding StatusAction}" IsVisible="{Binding IsCatalog}" Clicked="OnStatusClicked" Margin="0,0,8,4" MinimumHeightRequest="44" />
+                                    <Button Text="History" IsVisible="{Binding IsStock}" Clicked="OnHistoryClicked"
+                                            SemanticProperties.Description="{Binding Name, StringFormat='History for {0}'}"
+                                            Margin="0,0,8,4" MinimumHeightRequest="44" />
                                     <Button Text="Update stock" IsVisible="{Binding IsStock}" Clicked="OnStockMovementClicked"
                                             Margin="0,0,8,4" MinimumHeightRequest="44" />
                                 </FlexLayout>

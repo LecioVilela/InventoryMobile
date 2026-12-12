@@ -18,16 +18,42 @@ public sealed class ModuleRepository(AuthenticatedApiClient client)
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     public Task<ModulePageResponse> ListAsync(InventoryModule module, int page, bool? active, CancellationToken token,
-        bool outOfStock = false) =>
+        bool outOfStock = false, string? search = null, bool lowStock = false) =>
         ReadAsync<ModulePageResponse>(PathFor(module) + "?page=" + page.ToString(CultureInfo.InvariantCulture)
             + (active is null ? "" : active.Value ? "&isActive=true" : "&isActive=false")
-            + (module == InventoryModule.Stock && outOfStock ? "&outOfStock=true" : ""), token);
+            + (module == InventoryModule.Stock && outOfStock ? "&outOfStock=true" : "")
+            + (module == InventoryModule.Stock && lowStock ? "&lowStock=true" : "")
+            + (module == InventoryModule.Products && !string.IsNullOrWhiteSpace(search)
+                ? "&search=" + Uri.EscapeDataString(search.Trim()) : ""), token);
 
     public Task<ModuleSummaryResponse> GetSummaryAsync(InventoryModule module, CancellationToken token) =>
         ReadAsync<ModuleSummaryResponse>(PathFor(module) + "/summary", token);
 
     public Task<IReadOnlyList<RecentMovementResponse>> GetRecentStockMovementsAsync(CancellationToken token) =>
         ReadAsync<IReadOnlyList<RecentMovementResponse>>("stock/recent-movements", token);
+
+    public Task<StockHistoryPage> GetStockHistoryAsync(DateTimeOffset? before, Guid? beforeId, CancellationToken token,
+        Guid? productId = null)
+    {
+        if (before.HasValue != beforeId.HasValue || beforeId == Guid.Empty)
+        {
+            throw new ArgumentException("Both history cursor values are required.");
+        }
+
+        var path = "stock/movements";
+        if (before is { } time && beforeId is { } id)
+        {
+            path += "?before=" + Uri.EscapeDataString(time.ToString("O", CultureInfo.InvariantCulture))
+                + "&beforeId=" + id.ToString("D");
+        }
+
+        if (productId is Guid selectedProduct)
+        {
+            path += (before.HasValue ? "&" : "?") + $"productId={selectedProduct:D}";
+        }
+
+        return ReadAsync<StockHistoryPage>(path, token);
+    }
 
     public Task SaveAsync(InventoryModule module, ModuleItem? item, ModuleDraft draft, CancellationToken token) =>
         WriteAsync(item is null ? HttpMethod.Post : HttpMethod.Put,
@@ -78,11 +104,20 @@ public sealed record RecentMovementResponse(Guid ProductId, string ProductName, 
     public string LocalTimeText => RecordedAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
 }
 
-public sealed record ModuleSummaryResponse(int ActiveCount, int InactiveCount, int OutOfStockCount);
+public sealed record StockHistoryPage(IReadOnlyList<StockHistoryItem> Items, DateTimeOffset? NextRecordedAt, Guid? NextId);
+public sealed record StockHistoryItem(Guid Id, Guid ProductId, string ProductName, string Operation, int Amount,
+    int PreviousQuantity, int Quantity, DateTimeOffset RecordedAt)
+{
+    public string Details => $"{Operation} · {PreviousQuantity} → {Quantity}";
+    public string LocalTimeText => RecordedAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
+}
+
+public sealed record ModuleSummaryResponse(int ActiveCount, int InactiveCount, int OutOfStockCount, int LowStockCount = 0);
 public sealed record ModulePageResponse(IReadOnlyList<ModuleItem> Items, int Page, bool HasNextPage);
-public sealed record ModuleDraft(string Name, string? Presentation, Guid? CategoryId);
+public sealed record ModuleDraft(string Name, string? Presentation, Guid? CategoryId, int? MinimumQuantity = null, Guid? SupplierId = null);
 public sealed record ModuleItem(Guid Id, string Name, string? Presentation, Guid? CategoryId, string? CategoryName,
-    bool IsActive, Guid Version, int Quantity, bool? IsManuallyBlocked = null, bool IsBlockedByCategory = false)
+    bool IsActive, Guid Version, int Quantity, bool? IsManuallyBlocked = null, bool IsBlockedByCategory = false,
+    int? MinimumQuantity = null, Guid? SupplierId = null, string? SupplierName = null)
 {
     public InventoryModule Module { get; init; } = InventoryModule.Suppliers;
     public bool IsStock => Module == InventoryModule.Stock;
@@ -100,7 +135,8 @@ public sealed record ModuleItem(Guid Id, string Name, string? Presentation, Guid
         return input == 0 ? Quantity : input;
     }
 
-    public bool NeedsAttention => IsStock && (IsBlocked || Quantity == 0);
+    public bool NeedsAttention => IsStock && (IsBlocked || Quantity == 0
+        || (MinimumQuantity is int minimum && Quantity <= minimum));
     public string Details => string.Join(" · ", new[] { Presentation, CategoryName }.Where(value => !string.IsNullOrEmpty(value)));
     public string Heading => IsStock ? $"{Quantity}× {Name}" : Name;
 

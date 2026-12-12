@@ -12,6 +12,7 @@ public partial class AppShell : Shell
 		Routing.RegisterRoute(nameof(LoginPage), typeof(LoginPage));
 		Routing.RegisterRoute(HomePage.CategoriesRoute, typeof(CategoriesPage));
 		Routing.RegisterRoute(nameof(ModulePage), typeof(ModulePage));
+		Routing.RegisterRoute(nameof(MovementHistoryPage), typeof(MovementHistoryPage));
 	}
 
 	private void OnThemeToggleClicked(object? sender, EventArgs e)

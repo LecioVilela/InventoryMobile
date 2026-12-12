@@ -9,14 +9,14 @@ public partial class HomePage : ContentPage
     private const double MinimumWideCardWidth = 150;
     private readonly HomeViewModel _viewModel;
 
-    private readonly ModuleRepository _modules;
+    private readonly DashboardLoader _dashboard;
     private CancellationTokenSource? _dashboardLoad;
 
     public HomePage(HomeViewModel viewModel, ModuleRepository modules)
     {
         InitializeComponent();
         _viewModel = viewModel;
-        _modules = modules;
+        _dashboard = new DashboardLoader(modules);
         BindingContext = viewModel;
     }
 
@@ -26,28 +26,41 @@ public partial class HomePage : ContentPage
         _viewModel.LoadCommand.Execute(null);
 
         _dashboardLoad?.Cancel();
-        var load = new CancellationTokenSource();
-        _dashboardLoad = load;
-        StockAttention.IsVisible = false;
-        RecentMovements.IsVisible = false;
-        try
-        {
-            await Task.WhenAll(LoadStockAttentionAsync(load.Token), LoadRecentMovementsAsync(load.Token));
-        }
-        finally
-        {
-            if (_dashboardLoad == load)
-            {
-                _dashboardLoad = null;
-            }
-            load.Dispose();
-        }
+        _dashboardLoad?.Dispose();
+        _dashboardLoad = new CancellationTokenSource();
+        await Task.WhenAll(LoadSectionAsync(LoadStockAttentionAsync), LoadSectionAsync(LoadRecentMovementsAsync));
     }
 
     protected override void OnDisappearing()
     {
         _dashboardLoad?.Cancel();
+        _dashboardLoad?.Dispose();
+        _dashboardLoad = null;
         base.OnDisappearing();
+    }
+
+    private async void OnRetryStockClicked(object? sender, EventArgs e)
+    {
+        await LoadSectionAsync(LoadStockAttentionAsync);
+    }
+
+    private async void OnRetryMovementsClicked(object? sender, EventArgs e)
+    {
+        await LoadSectionAsync(LoadRecentMovementsAsync);
+    }
+
+    private async Task LoadSectionAsync(Func<CancellationToken, Task> load)
+    {
+        if (_dashboardLoad is null) return;
+        var token = _dashboardLoad.Token;
+        try
+        {
+            await load(token);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            // The page disappeared while the request was running.
+        }
     }
 
     private void OnModuleGridSizeChanged(object? sender, EventArgs e)
@@ -82,35 +95,48 @@ public partial class HomePage : ContentPage
 
     private async Task LoadStockAttentionAsync(CancellationToken token)
     {
-        try
+        RetryStock.IsVisible = false;
+        StockStatus.Text = "Loading stock alerts…";
+        StockStatus.IsVisible = true;
+        OutOfStockShortcut.IsVisible = LowStockShortcut.IsVisible = false;
+        var result = await _dashboard.LoadStockAsync(token);
+        if (token.IsCancellationRequested) return;
+        RetryStock.IsVisible = result.Status == DashboardStatus.Error;
+        StockStatus.IsVisible = result.Status != DashboardStatus.Ready;
+        StockStatus.Text = result.Status switch
         {
-            var summary = await _modules.GetSummaryAsync(InventoryModule.Stock, token);
-            if (!token.IsCancellationRequested && summary.OutOfStockCount > 0)
-            {
-                OutOfStockShortcut.Text = $"Out of stock · {summary.OutOfStockCount} ›";
-                StockAttention.IsVisible = true;
-            }
-        }
-        catch (Exception)
+            DashboardStatus.Empty => "No stock alerts.",
+            DashboardStatus.Error => "Stock alerts could not be loaded.",
+            _ => string.Empty
+        };
+        if (result.Value is { } summary)
         {
-            // Keep the shortcuts available when the summary cannot be loaded.
+            OutOfStockShortcut.IsVisible = summary.OutOfStockCount > 0;
+            OutOfStockShortcut.Text = $"Out of stock · {summary.OutOfStockCount} ›";
+            LowStockShortcut.IsVisible = summary.LowStockCount > 0;
+            LowStockShortcut.Text = $"Low stock · {summary.LowStockCount} ›";
         }
     }
 
     private async Task LoadRecentMovementsAsync(CancellationToken token)
     {
-        try
+        RetryMovements.IsVisible = false;
+        MovementsStatus.Text = "Loading recent movements…";
+        MovementsStatus.IsVisible = true;
+        BindableLayout.SetItemsSource(MovementList, null);
+        var result = await _dashboard.LoadMovementsAsync(token);
+        if (token.IsCancellationRequested) return;
+        RetryMovements.IsVisible = result.Status == DashboardStatus.Error;
+        MovementsStatus.IsVisible = result.Status != DashboardStatus.Ready;
+        MovementsStatus.Text = result.Status switch
         {
-            var movements = await _modules.GetRecentStockMovementsAsync(token);
-            if (!token.IsCancellationRequested && movements.Count > 0)
-            {
-                BindableLayout.SetItemsSource(MovementList, movements);
-                RecentMovements.IsVisible = true;
-            }
-        }
-        catch (Exception)
+            DashboardStatus.Empty => "No recent movements.",
+            DashboardStatus.Error => "Recent movements could not be loaded.",
+            _ => string.Empty
+        };
+        if (result.Value is { } movements)
         {
-            // A failed history request leaves the Home shortcuts available.
+            BindableLayout.SetItemsSource(MovementList, movements);
         }
     }
 
@@ -121,8 +147,18 @@ public partial class HomePage : ContentPage
             ["outOfStock"] = true
         });
 
+    private async void OnLowStockClicked(object? sender, EventArgs e) =>
+        await Shell.Current.GoToAsync(nameof(ModulePage), new ShellNavigationQueryParameters
+        {
+            ["module"] = InventoryModule.Stock,
+            ["lowStock"] = true
+        });
+
     private async void OnCategoriesClicked(object? sender, EventArgs e) =>
         await Shell.Current.GoToAsync(CategoriesRoute);
+
+    private async void OnStockHistoryClicked(object? sender, EventArgs e) =>
+        await Shell.Current.GoToAsync(nameof(MovementHistoryPage));
 
     private async void OnModuleClicked(object? sender, EventArgs e)
     {

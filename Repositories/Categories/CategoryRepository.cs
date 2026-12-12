@@ -62,22 +62,34 @@ public sealed class CategoryRepository(AuthenticatedApiClient client) : ICategor
         }
     }
 
-    public Task<CategoryUpdateStatus> RenameAsync(Guid id, string name, CancellationToken cancellationToken) =>
-        WriteAsync(HttpMethod.Put, id, "", new { name }, cancellationToken);
+    public async Task<CategorySnapshot> GetForEditAsync(Guid id, CancellationToken cancellationToken)
+    {
+        using var response = await client.SendAsync(HttpMethod.Get, "categories/" + id.ToString("D"),
+            cancellationToken: cancellationToken);
+        var json = await response.ResponseMessage.Content.ReadAsStringAsync(cancellationToken);
+        var category = JsonSerializer.Deserialize<CategoryItem>(json);
+        return response.StatusCode == (int)HttpStatusCode.OK
+            && category is not null && category.Id == id && !string.IsNullOrWhiteSpace(category.Name)
+            && response.Headers.TryGetFirst("ETag", out var etag) && !string.IsNullOrWhiteSpace(etag)
+            ? new CategorySnapshot(category, etag)
+            : throw new InvalidOperationException("The server did not return a category and its version.");
+    }
 
-    public Task<CategoryUpdateStatus> SetStatusAsync(Guid id, bool isActive, CancellationToken cancellationToken) =>
-        WriteAsync(HttpMethod.Patch, id, "/status", new { isActive }, cancellationToken);
+    public Task<CategoryUpdateStatus> RenameAsync(CategorySnapshot snapshot, string name, CancellationToken cancellationToken) =>
+        WriteAsync(HttpMethod.Put, snapshot, "", new { name }, cancellationToken);
+
+    public Task<CategoryUpdateStatus> SetStatusAsync(CategorySnapshot snapshot, bool isActive, CancellationToken cancellationToken) =>
+        WriteAsync(HttpMethod.Patch, snapshot, "/status", new { isActive }, cancellationToken);
 
     private async Task<CategoryUpdateStatus> WriteAsync(
-        HttpMethod method, Guid id, string suffix, object body, CancellationToken cancellationToken)
+        HttpMethod method, CategorySnapshot snapshot, string suffix, object body, CancellationToken cancellationToken)
     {
-        var path = "categories/" + id.ToString("D");
+        var path = "categories/" + snapshot.Category.Id.ToString("D");
         try
         {
-            var etag = await ReadEntityTagAsync(path, cancellationToken);
             using var content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json");
             using var response = await client.SendAsync(method, path + suffix, content, cancellationToken,
-                new Dictionary<string, string> { ["If-Match"] = etag });
+                new Dictionary<string, string> { ["If-Match"] = snapshot.ETag });
             return response.StatusCode == (int)HttpStatusCode.OK
                 ? CategoryUpdateStatus.Saved
                 : throw new InvalidOperationException("The server did not confirm the category update.");
@@ -96,12 +108,4 @@ public sealed class CategoryRepository(AuthenticatedApiClient client) : ICategor
         }
     }
 
-    private async Task<string> ReadEntityTagAsync(string path, CancellationToken cancellationToken)
-    {
-        using var response = await client.SendAsync(HttpMethod.Get, path, cancellationToken: cancellationToken);
-        return response.StatusCode == (int)HttpStatusCode.OK
-            && response.Headers.TryGetFirst("ETag", out var etag) && !string.IsNullOrWhiteSpace(etag)
-            ? etag
-            : throw new InvalidOperationException("The server did not return a category version.");
-    }
 }

@@ -59,6 +59,7 @@ public static class MauiProgram
         builder.Services.AddTransient<CategoriesPage>();
         builder.Services.AddTransient<HomePage>();
         builder.Services.AddTransient<ModulePage>();
+        builder.Services.AddTransient<MovementHistoryPage>();
         builder.Services.AddScoped<ModuleRepository>();
 
 #if DEBUG && INVENTORY_LOGIN_MOCK

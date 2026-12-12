@@ -1,6 +1,7 @@
 using Flurl.Http;
 using Flurl.Http.Testing;
 using InventoryMobile.Helpers;
+using InventoryMobile.Models.Response;
 using InventoryMobile.Repositories.Categories;
 using InventoryMobile.Services;
 
@@ -12,6 +13,7 @@ public sealed class CategoryRepositoryUpdateTests
     private static readonly Guid CategoryId = Guid.Parse("11111111-2222-3333-4444-555555555555");
     private const string Etag = "\"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee\"";
     private static readonly string CategoryUrl = $"https://localhost:7081/api/categories/{CategoryId:D}";
+    private static readonly CategorySnapshot Snapshot = new(new CategoryItem(CategoryId, "Old", true), Etag);
 
     private readonly Dictionary<HttpMethod, string> _bodies = [];
     private HttpTest _http = null!;
@@ -64,12 +66,23 @@ public sealed class CategoryRepositoryUpdateTests
     }
 
     [Test]
+    public async Task RenameAsync_DoesNotFetchCategoryAtSaveTime()
+    {
+        _http.RespondWith("{}", 412);
+
+        var status = await _repository.RenameAsync(Snapshot, "New", CancellationToken.None);
+
+        Assert.That(status, Is.EqualTo(CategoryUpdateStatus.Changed));
+        _http.ShouldHaveMadeACall().WithVerb(HttpMethod.Put).WithHeader("If-Match", Etag);
+        Assert.That(_http.CallLog.Select(call => call.HttpRequestMessage.Method), Has.None.EqualTo(HttpMethod.Get));
+    }
+
+    [Test]
     public async Task RenameAsync_SendsCurrentEtagInIfMatch_ReturnsSaved()
     {
-        _http.RespondWithJson(new { id = CategoryId, name = "Old", isActive = true }, 200, new { ETag = Etag });
         _http.RespondWithJson(new { id = CategoryId, name = "New", isActive = true }, 200);
 
-        var status = await _repository.RenameAsync(CategoryId, "New", CancellationToken.None);
+        var status = await _repository.RenameAsync(Snapshot, "New", CancellationToken.None);
 
         Assert.That(status, Is.EqualTo(CategoryUpdateStatus.Saved));
         _http.ShouldHaveMadeACall().WithVerb(HttpMethod.Put).WithUrlPattern(CategoryUrl)
@@ -80,10 +93,9 @@ public sealed class CategoryRepositoryUpdateTests
     [Test]
     public async Task SetStatusAsync_PatchesStatusEndpointWithIsActive()
     {
-        _http.RespondWithJson(new { id = CategoryId, name = "Old", isActive = true }, 200, new { ETag = Etag });
         _http.RespondWithJson(new { id = CategoryId, name = "Old", isActive = false }, 200);
 
-        var status = await _repository.SetStatusAsync(CategoryId, false, CancellationToken.None);
+        var status = await _repository.SetStatusAsync(Snapshot, false, CancellationToken.None);
 
         Assert.That(status, Is.EqualTo(CategoryUpdateStatus.Saved));
         _http.ShouldHaveMadeACall().WithVerb(HttpMethod.Patch).WithUrlPattern(CategoryUrl + "/status")
@@ -96,32 +108,40 @@ public sealed class CategoryRepositoryUpdateTests
     [TestCase(404, CategoryUpdateStatus.NotFound)]
     public async Task RenameAsync_MapsRejectedWriteToStatus(int httpStatus, CategoryUpdateStatus expected)
     {
-        _http.RespondWithJson(new { id = CategoryId, name = "Old", isActive = true }, 200, new { ETag = Etag });
         _http.RespondWith("{}", httpStatus);
 
-        var status = await _repository.RenameAsync(CategoryId, "New", CancellationToken.None);
+        var status = await _repository.RenameAsync(Snapshot, "New", CancellationToken.None);
 
         Assert.That(status, Is.EqualTo(expected));
     }
 
     [Test]
-    public async Task RenameAsync_CategoryMissingOnRead_ReturnsNotFoundWithoutWriting()
+    public void GetForEditAsync_CategoryMissing_ThrowsWithoutWriting()
     {
         _http.RespondWith("{}", 404);
 
-        var status = await _repository.RenameAsync(CategoryId, "New", CancellationToken.None);
-
-        Assert.That(status, Is.EqualTo(CategoryUpdateStatus.NotFound));
+        Assert.ThrowsAsync<FlurlHttpException>(() => _repository.GetForEditAsync(CategoryId, CancellationToken.None));
         Assert.That(_http.CallLog.Select(call => call.HttpRequestMessage.Method), Has.None.EqualTo(HttpMethod.Put));
     }
 
     [Test]
-    public void RenameAsync_ReadWithoutEtag_Throws()
+    public void GetForEditAsync_ReadWithoutEtag_Throws()
     {
         _http.RespondWithJson(new { id = CategoryId, name = "Old", isActive = true }, 200);
 
         Assert.ThrowsAsync<InvalidOperationException>(
-            () => _repository.RenameAsync(CategoryId, "New", CancellationToken.None));
+            () => _repository.GetForEditAsync(CategoryId, CancellationToken.None));
+    }
+
+    [Test]
+    public async Task GetForEditAsync_ReturnsCategoryAndItsEtagTogether()
+    {
+        _http.RespondWithJson(new { id = CategoryId, name = "Old", isActive = true }, 200, new { ETag = Etag });
+
+        var snapshot = await _repository.GetForEditAsync(CategoryId, CancellationToken.None);
+
+        Assert.That(snapshot.Category, Is.EqualTo(Snapshot.Category));
+        Assert.That(snapshot.ETag, Is.EqualTo(Etag));
     }
 
     private string? WrittenBody(HttpMethod method) => _bodies.GetValueOrDefault(method);

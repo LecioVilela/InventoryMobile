@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:modules="clr-namespace:InventoryMobile.Repositories.Modules"
+             x:Class="InventoryMobile.Views.MovementHistoryPage"
+             Title="Stock history">
+    <Grid MaximumWidthRequest="780" Padding="16" RowDefinitions="Auto,*,Auto" RowSpacing="10">
+        <Label x:Name="Message" IsVisible="False" />
+        <CollectionView x:Name="Items" Grid.Row="1" SelectionMode="None">
+            <CollectionView.ItemsLayout>
+                <LinearItemsLayout Orientation="Vertical" ItemSpacing="8" />
+            </CollectionView.ItemsLayout>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="modules:StockHistoryItem">
+                    <Border Padding="12" StrokeShape="RoundRectangle 12"
+                            Stroke="{AppThemeBinding Light={StaticResource Gray200}, Dark={StaticResource Gray600}}">
+                        <VerticalStackLayout Spacing="4">
+                            <Label Text="{Binding ProductName}" FontFamily="OpenSansSemibold" />
+                            <Label Text="{Binding Details}" />
+                            <Label Text="{Binding LocalTimeText}" FontSize="13" />
+                        </VerticalStackLayout>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+        <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto">
+            <Button x:Name="Reload" Text="Refresh" Clicked="OnRefreshClicked" />
+            <Button x:Name="LoadMore" Grid.Column="2" Text="Load more" IsVisible="False" Clicked="OnLoadMoreClicked" />
+        </Grid>
+    </Grid>
+</ContentPage>

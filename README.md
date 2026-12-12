@@ -5,12 +5,15 @@ Aplicativo .NET MAUI (.NET 10) para gerenciar o inventário. Consome a [Inventor
 ## Funcionalidades
 
 - Login real contra a API, com validação da sessão em `GET /api/users/me` antes de abrir a Home.
-- Navegação: após o login o app abre a **Home** (saudação `Welcome, <nome>`, contadores de categorias ativas e inativas e atalhos dos módulos: **Categories** ativo; **Products**, **Stock** e **Suppliers** como "Coming soon"). O menu lateral (☰) tem **Home**, **Categories** e **Sign out**, que pede confirmação, apaga a sessão e volta ao login. O menu não aparece na tela de login e já está pronto para receber novos módulos. A saudação usa `userName` de `GET /api/users/me` e os contadores usam `GET /api/categories/summary`; se algum falhar (por exemplo, API ainda sem essas rotas), a Home mostra `Welcome` e `--`.
+- Navegação: após o login o app abre a **Home**, com saudação, atalhos para **Categories**, **Products**, **Stock** e **Suppliers**, alerta de produtos sem estoque e movimentações recentes quando disponíveis. O menu lateral (☰) oferece **Home**, **Categories** e **Sign out**; sair pede confirmação, apaga a sessão e volta ao login. A saudação usa `userName` de `GET /api/users/me`.
 - Categorias: a tela **Categories** lista com paginação e filtros **All**, **Active** e **Inactive**, sem edição ao tocar nas linhas. **+ New category** cria; **Edit category** abre um seletor só com categorias ativas e depois o pop-up de edição (renomear ou desativar); categorias inativas têm o botão **Activate** na linha.
 - Nome duplicado, ao criar ou renomear, mostra um alerta central e reabre o pop-up com o nome digitado.
 - Validação do nome (até 80 caracteres) em tempo real nos pop-ups.
 - Atualização da lista por gesto de puxar (iPhone) ou botão (desktop).
-- Alterações usam `ETag` e `If-Match`: o app lê o ETag com `GET /api/categories/{id}` antes de cada `PUT` ou `PATCH`.
+- Alterações de categorias usam `ETag` e `If-Match`: o app obtém a categoria e sua versão ao iniciar a edição e envia essa versão no `PUT` ou `PATCH`, detectando mudanças concorrentes. Em conflito de nome, é possível revisar o rascunho com a versão atual antes de salvar novamente.
+- Produtos e fornecedores: listagem paginada, filtros por estado, criação, edição e alteração de estado. Produtos podem ter estoque mínimo e um fornecedor opcional, além de busca por trecho do nome.
+- Estoque: listagem, filtros de produtos sem estoque e com estoque baixo, registro de entradas e saídas e histórico paginado geral ou por produto. Use **History** no cartão de estoque para consultar um produto.
+- Home: carregamento, listas vazias e falhas das seções de estoque e movimentações são apresentados separadamente. Cada seção permite repetir a consulta que falhou.
 
 Pendente: tela de cadastro (já existe o `SignupRepository`).
 
@@ -44,7 +47,7 @@ Em **Local + Debug + Real** o token fica em memória e a sessão termina ao fech
 
 ## Executar
 
-Suba a API antes (veja o README da InventoryAPI; HTTPS local em `https://localhost:7081`).
+Suba a API antes (veja o README da InventoryAPI; HTTPS local em `https://localhost:7081`). A API deve estar atualizada e suas migrations aplicadas no ambiente autorizado antes de usar os novos campos, alertas e histórico.
 
 Mac Catalyst:
 

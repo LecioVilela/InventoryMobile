@@ -8,6 +8,7 @@ namespace InventoryMobile.Tests;
 public sealed class CategoriesViewModelEditTests
 {
     private static readonly CategoryItem Active = new(Guid.NewGuid(), "Books", true);
+    private static CategorySnapshot Snapshot(CategoryItem category) => new(category, "\"version\"");
 
     private FakeRepository _repository = null!;
     private CategoriesViewModel _viewModel = null!;
@@ -22,11 +23,35 @@ public sealed class CategoriesViewModelEditTests
     [Test]
     public async Task ApplyEditAsync_Rename_CallsRepositoryAndRefreshes()
     {
-        await _viewModel.ApplyEditAsync(Active, new CategoryEditResult(CategoryEditAction.Rename, "Novels"));
+        await _viewModel.ApplyEditAsync(Snapshot(Active), new CategoryEditResult(CategoryEditAction.Rename, "Novels"));
 
         Assert.That(_repository.Calls, Is.EqualTo(new[] { $"rename:{Active.Id}:Novels", "page:1" }));
         Assert.That(_viewModel.StatusMessage, Is.EqualTo("Category renamed."));
         Assert.That(_viewModel.IsBusy, Is.False);
+    }
+
+    [Test]
+    public async Task PrepareEditAsync_UsesOriginalSnapshotWhenSavingAfterAnotherChange()
+    {
+        var snapshot = await _viewModel.PrepareEditAsync(Active);
+        _repository.Items = [Active with { Name = "Changed elsewhere" }];
+
+        await _viewModel.ApplyEditAsync(snapshot!, new CategoryEditResult(CategoryEditAction.Rename, "Novels"));
+
+        Assert.That(_repository.WrittenSnapshot, Is.SameAs(snapshot));
+        Assert.That(_repository.WrittenSnapshot!.Category.Name, Is.EqualTo("Books"));
+    }
+
+    [Test]
+    public async Task PrepareEditAsync_StatusChangedSinceSelection_StopsRatherThanReversingIt()
+    {
+        _repository.Items = [Active with { IsActive = false }];
+
+        var snapshot = await _viewModel.PrepareEditAsync(Active);
+
+        Assert.That(snapshot, Is.Null);
+        Assert.That(_viewModel.StatusMessage, Does.Contain("changed elsewhere"));
+        Assert.That(_repository.Calls, Has.None.StartsWith("status:"));
     }
 
     [TestCase(true, "Category deactivated.")]
@@ -35,7 +60,7 @@ public sealed class CategoriesViewModelEditTests
     {
         var category = Active with { IsActive = isActive };
 
-        await _viewModel.ApplyEditAsync(category, new CategoryEditResult(CategoryEditAction.ToggleStatus));
+        await _viewModel.ApplyEditAsync(Snapshot(category), new CategoryEditResult(CategoryEditAction.ToggleStatus));
 
         Assert.That(_repository.Calls, Does.Contain($"status:{category.Id}:{!isActive}"));
         Assert.That(_viewModel.StatusMessage, Is.EqualTo(message));
@@ -78,7 +103,7 @@ public sealed class CategoriesViewModelEditTests
         Assert.That(_viewModel.ActiveFilterText, Does.EndWith("2"));
 
         _repository.Summary = new(1, 2);
-        await _viewModel.ApplyEditAsync(Active, new CategoryEditResult(CategoryEditAction.ToggleStatus));
+        await _viewModel.ApplyEditAsync(Snapshot(Active), new CategoryEditResult(CategoryEditAction.ToggleStatus));
 
         Assert.That(_viewModel.ActiveFilterText, Does.EndWith("1"));
         Assert.That(_viewModel.InactiveFilterText, Does.EndWith("2"));
@@ -90,7 +115,7 @@ public sealed class CategoriesViewModelEditTests
     {
         _repository.Result = CategoryUpdateStatus.DuplicateName;
 
-        var status = await _viewModel.ApplyEditAsync(Active, new CategoryEditResult(CategoryEditAction.Rename, "Taken"));
+        var status = await _viewModel.ApplyEditAsync(Snapshot(Active), new CategoryEditResult(CategoryEditAction.Rename, "Taken"));
 
         Assert.That(status, Is.EqualTo(CategoryUpdateStatus.DuplicateName));
         Assert.That(_viewModel.StatusMessage, Is.Empty);
@@ -125,10 +150,24 @@ public sealed class CategoriesViewModelEditTests
     {
         _repository.Result = status;
 
-        await _viewModel.ApplyEditAsync(Active, new CategoryEditResult(CategoryEditAction.ToggleStatus));
+        await _viewModel.ApplyEditAsync(Snapshot(Active), new CategoryEditResult(CategoryEditAction.ToggleStatus));
 
         Assert.That(_repository.Calls, Does.Contain("page:1"));
         Assert.That(_viewModel.StatusMessage, Is.EqualTo(message));
+    }
+
+    [Test]
+    public async Task RenameConflictRemainsReviewableWhenListRefreshFails()
+    {
+        _repository.Result = CategoryUpdateStatus.Changed;
+        _repository.PageFailure = new HttpRequestException();
+        var edit = new CategoryEditResult(CategoryEditAction.Rename, "Novels");
+
+        var status = await _viewModel.ApplyEditAsync(Snapshot(Active), edit);
+
+        Assert.That(status, Is.EqualTo(CategoryUpdateStatus.Changed));
+        Assert.That(_viewModel.IsBusy, Is.False);
+        Assert.That(_repository.Calls, Is.EqualTo(new[] { $"rename:{Active.Id}:Novels", "page:1" }));
     }
 
     [Test]
@@ -136,7 +175,7 @@ public sealed class CategoriesViewModelEditTests
     {
         _repository.Failure = new InvalidOperationException("boom");
 
-        await _viewModel.ApplyEditAsync(Active, new CategoryEditResult(CategoryEditAction.Rename, "Novels"));
+        await _viewModel.ApplyEditAsync(Snapshot(Active), new CategoryEditResult(CategoryEditAction.Rename, "Novels"));
 
         Assert.That(_viewModel.StatusMessage, Is.EqualTo("Unable to update the category. Please try again."));
         Assert.That(_viewModel.IsBusy, Is.False);
@@ -145,7 +184,7 @@ public sealed class CategoriesViewModelEditTests
     [Test]
     public async Task ApplyEditAsync_NoAction_DoesNothing()
     {
-        await _viewModel.ApplyEditAsync(Active, new CategoryEditResult(CategoryEditAction.None));
+        await _viewModel.ApplyEditAsync(Snapshot(Active), new CategoryEditResult(CategoryEditAction.None));
 
         Assert.That(_repository.Calls, Is.Empty);
     }
@@ -159,26 +198,34 @@ public sealed class CategoriesViewModelEditTests
         public List<string> Calls { get; } = [];
         public IReadOnlyList<CategoryItem> Items { get; set; } = [Active];
         public CategoryUpdateStatus Result { get; set; } = CategoryUpdateStatus.Saved;
+        public Exception? PageFailure { get; set; }
         public Exception? Failure { get; set; }
         public bool CreateResult { get; set; } = true;
+        public CategorySnapshot? WrittenSnapshot { get; private set; }
 
         public Task<CategoryPageResponse> GetPageAsync(int page, bool? isActive, CancellationToken cancellationToken)
         {
             Calls.Add($"page:{page}");
+            if (PageFailure is not null) throw PageFailure;
             return Task.FromResult(new CategoryPageResponse(Items, page, false));
         }
 
         public Task<bool> CreateAsync(string name, CancellationToken cancellationToken) => Task.FromResult(CreateResult);
 
-        public Task<CategoryUpdateStatus> RenameAsync(Guid id, string name, CancellationToken cancellationToken)
+        public Task<CategorySnapshot> GetForEditAsync(Guid id, CancellationToken cancellationToken) =>
+            Task.FromResult(Snapshot(Items.Single(item => item.Id == id)));
+
+        public Task<CategoryUpdateStatus> RenameAsync(CategorySnapshot snapshot, string name, CancellationToken cancellationToken)
         {
-            Calls.Add($"rename:{id}:{name}");
+            WrittenSnapshot = snapshot;
+            Calls.Add($"rename:{snapshot.Category.Id}:{name}");
             return Failure is null ? Task.FromResult(Result) : Task.FromException<CategoryUpdateStatus>(Failure);
         }
 
-        public Task<CategoryUpdateStatus> SetStatusAsync(Guid id, bool isActive, CancellationToken cancellationToken)
+        public Task<CategoryUpdateStatus> SetStatusAsync(CategorySnapshot snapshot, bool isActive, CancellationToken cancellationToken)
         {
-            Calls.Add($"status:{id}:{isActive}");
+            WrittenSnapshot = snapshot;
+            Calls.Add($"status:{snapshot.Category.Id}:{isActive}");
             return Failure is null ? Task.FromResult(Result) : Task.FromException<CategoryUpdateStatus>(Failure);
         }
     }

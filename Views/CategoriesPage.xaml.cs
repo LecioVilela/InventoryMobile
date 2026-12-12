@@ -57,20 +57,44 @@ public partial class CategoriesPage : ContentPage
 
     private async Task EditCategoryAsync(CategoryItem category)
     {
+        var snapshot = await _viewModel.PrepareEditAsync(category);
+        if (snapshot is null)
+        {
+            return;
+        }
+
         string? draftName = null;
         while (true)
         {
             var result = await this.ShowPopupAsync<CategoryEditResult>(
-                new EditCategoryPopup(category, draftName), PopupOptions.Empty);
+                new EditCategoryPopup(snapshot.Category, draftName), PopupOptions.Empty);
             if (result.Result is not { } edit)
             {
                 return;
             }
 
-            if (await _viewModel.ApplyEditAsync(category, edit) != CategoryUpdateStatus.DuplicateName)
+            var status = await _viewModel.ApplyEditAsync(snapshot, edit);
+            if (status == CategoryUpdateStatus.Changed && edit.Action == CategoryEditAction.Rename)
             {
-                return;
+                draftName = edit.Name;
+                var latest = await _viewModel.PrepareEditAsync(snapshot.Category);
+                if (latest is null)
+                {
+                    await DisplayAlertAsync("Category changed",
+                        $"Unable to reopen this category. Your draft was “{draftName}”.", "OK");
+                    return;
+                }
+
+                if (!await DisplayAlertAsync("Category changed",
+                    $"Current name: {latest.Category.Name}\nYour draft: {draftName}\nReview your draft before saving?",
+                    "Review draft", "Discard"))
+                {
+                    return;
+                }
+                snapshot = latest;
+                continue;
             }
+            if (status != CategoryUpdateStatus.DuplicateName) return;
 
             draftName = edit.Name;
             await ShowDuplicateNameAlertAsync(draftName);
@@ -82,7 +106,11 @@ public partial class CategoriesPage : ContentPage
         if (sender is BindableObject { BindingContext: CategoryItem { IsActive: false } category }
             && !_categoryPopupOpen)
         {
-            await _viewModel.ApplyEditAsync(category, new CategoryEditResult(CategoryEditAction.ToggleStatus));
+            var snapshot = await _viewModel.PrepareEditAsync(category);
+            if (snapshot is not null)
+            {
+                await _viewModel.ApplyEditAsync(snapshot, new CategoryEditResult(CategoryEditAction.ToggleStatus));
+            }
         }
     }
 

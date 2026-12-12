@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using CommunityToolkit.Maui;
 using CommunityToolkit.Maui.Extensions;
 using InventoryMobile.Repositories.Categories;
@@ -10,12 +9,8 @@ public sealed partial class ModulePage : ContentPage, IQueryAttributable
 {
     private readonly ModuleRepository _repository;
     private readonly ICategoryRepository _categories;
-    private readonly ObservableCollection<ModuleItem> _items = [];
+    private ModuleListState _state;
     private InventoryModule _module;
-    private bool? _active;
-    private bool _outOfStock;
-    private int _page;
-    private bool _hasMore;
     private bool _working;
     private bool _openingEditor;
 
@@ -24,7 +19,8 @@ public sealed partial class ModulePage : ContentPage, IQueryAttributable
         InitializeComponent();
         _repository = repository;
         _categories = categories;
-        Items.ItemsSource = _items;
+        _state = new ModuleListState(repository, _module, false, false);
+        Items.ItemsSource = _state.Items;
     }
 
     public void ApplyQueryAttributes(IDictionary<string, object> query)
@@ -37,8 +33,14 @@ public sealed partial class ModulePage : ContentPage, IQueryAttributable
         _module = module;
         Title = PageHeading.Text = _module.ToString();
         NewButton.IsVisible = _module != InventoryModule.Stock;
+        HistoryButton.IsVisible = _module == InventoryModule.Stock;
         OutOfStockFilter.IsVisible = _module == InventoryModule.Stock;
-        _outOfStock = _module == InventoryModule.Stock && query.TryGetValue("outOfStock", out var filter) && filter is true;
+        LowStockFilter.IsVisible = _module == InventoryModule.Stock;
+        ProductSearch.IsVisible = _module == InventoryModule.Products;
+        var outOfStock = _module == InventoryModule.Stock && query.TryGetValue("outOfStock", out var filter) && filter is true;
+        var lowStock = _module == InventoryModule.Stock && query.TryGetValue("lowStock", out var lowFilter) && lowFilter is true;
+        _state = new ModuleListState(_repository, _module, outOfStock, lowStock);
+        Items.ItemsSource = _state.Items;
         var newRecordLabel = _module == InventoryModule.Products ? "New product" : "New supplier";
         SemanticProperties.SetDescription(NewButton, newRecordLabel);
         ToolTipProperties.SetText(NewButton, newRecordLabel);
@@ -57,8 +59,20 @@ public sealed partial class ModulePage : ContentPage, IQueryAttributable
     }
 
     private async void OnReloadClicked(object? sender, EventArgs e) => await RunAsync(() => LoadAsync(1));
+    private async void OnSearchPressed(object? sender, EventArgs e)
+    {
+        if (_working)
+        {
+            return;
+        }
+
+        _state.Search = ProductSearch.Text;
+        LoadMoreButton.IsVisible = false;
+        await RunAsync(() => LoadAsync(1));
+    }
+
     private async void OnLoadMoreClicked(object? sender, EventArgs e) =>
-        await RunAsync(() => _hasMore ? LoadAsync(_page + 1) : Task.CompletedTask);
+        await RunAsync(() => _state.HasMore ? LoadAsync(_state.Page + 1) : Task.CompletedTask);
 
     private async void OnFilterClicked(object? sender, EventArgs e)
     {
@@ -67,56 +81,34 @@ public sealed partial class ModulePage : ContentPage, IQueryAttributable
             return;
         }
 
-        _outOfStock = filter == "OutOfStock";
-        _active = filter switch { "Active" => true, "Inactive" => false, _ => null };
-        _items.Clear();
-        _hasMore = false;
+        _state.SelectFilter(filter);
         LoadMoreButton.IsVisible = false;
         await RunAsync(() => LoadAsync(1));
     }
 
     private async Task LoadAsync(int page)
     {
-        var result = await _repository.ListAsync(_module, page, _active, CancellationToken.None, _outOfStock);
+        await _state.LoadAsync(page, CancellationToken.None);
         if (page == 1)
         {
-            _items.Clear();
-            await LoadSummaryAsync();
+            RenderSummary();
         }
 
-        var ids = _items.Select(item => item.Id).ToHashSet();
-        foreach (var item in result.Items)
-        {
-            if (ids.Add(item.Id))
-            {
-                _items.Add(item with { Module = _module });
-            }
-        }
-
-        _page = result.Page;
-        _hasMore = result.HasNextPage;
-        LoadMoreButton.IsVisible = _hasMore;
-        SetMessage(string.Empty);
+        LoadMoreButton.IsVisible = _state.HasMore;
+        SetMessage(_state.SummaryFailed ? "Filter counts could not be loaded." : string.Empty);
     }
 
-    private async Task LoadSummaryAsync()
+    private void RenderSummary()
     {
-        ModuleSummaryResponse? summary;
-        try
-        {
-            summary = await _repository.GetSummaryAsync(_module, CancellationToken.None);
-        }
-        catch (Exception)
-        {
-            summary = null;
-        }
-
-        SetFilter(AllFilter, "All", summary is null ? null : (long)summary.ActiveCount + summary.InactiveCount, _active is null && !_outOfStock);
-        SetFilter(ActiveFilter, "Active", summary?.ActiveCount, _active is true);
-        SetFilter(InactiveFilter, "Inactive", summary?.InactiveCount, _active is false);
+        var summary = _state.Summary;
+        SetFilter(AllFilter, "All", summary is null ? null : (long)summary.ActiveCount + summary.InactiveCount,
+            _state.Active is null && !_state.OutOfStock && !_state.LowStock);
+        SetFilter(ActiveFilter, "Active", summary?.ActiveCount, _state.Active is true);
+        SetFilter(InactiveFilter, "Inactive", summary?.InactiveCount, _state.Active is false);
         if (OutOfStockFilter.IsVisible)
         {
-            SetFilter(OutOfStockFilter, "Out of stock", summary?.OutOfStockCount, _outOfStock);
+            SetFilter(OutOfStockFilter, "Out of stock", summary?.OutOfStockCount, _state.OutOfStock);
+            SetFilter(LowStockFilter, "Low stock", summary?.LowStockCount, _state.LowStock);
         }
     }
 
@@ -155,6 +147,16 @@ public sealed partial class ModulePage : ContentPage, IQueryAttributable
         }
     }
 
+    private async void OnHistoryClicked(object? sender, EventArgs e)
+    {
+        var parameters = new ShellNavigationQueryParameters();
+        if (sender is Button { BindingContext: ModuleItem product })
+        {
+            parameters["product"] = product;
+        }
+        await RunAsync(() => Shell.Current.GoToAsync(nameof(MovementHistoryPage), parameters));
+    }
+
     private async void OnStockMovementClicked(object? sender, EventArgs e)
     {
         if (sender is Button { BindingContext: ModuleItem item })
@@ -182,66 +184,30 @@ public sealed partial class ModulePage : ContentPage, IQueryAttributable
         {
             return;
         }
-        if (!int.TryParse(text, out var input) || input < 0 || (!removing && input == 0))
+        var outcome = await new StockMovementService(_repository).RecordAsync(item, operation, text,
+            () => DisplayAlertAsync("Empty stock?", $"Remove all {item.Quantity} units of {item.Name}?", "Remove all", "Cancel"),
+            () => DisplayAlertAsync("Movement not confirmed",
+                "Retry this same movement, or refresh the stock before starting another one.", "Retry", "Cancel"),
+            CancellationToken.None);
+        if (outcome == MovementOutcome.Cancelled) return;
+        if (outcome is not (MovementOutcome.Saved or MovementOutcome.Emptied))
         {
-            SetMessage(removing ? "Enter a whole number from 0 to the available quantity."
-                : "Enter a positive whole quantity.");
+            SetMessage(outcome switch
+            {
+                MovementOutcome.InvalidAmount => removing ? "Enter a whole number from 0 to the available quantity."
+                    : "Enter a positive whole quantity.",
+                MovementOutcome.Changed => "Stock changed. Refresh before recording another movement.",
+                MovementOutcome.Rejected => "Movement rejected. Check the quantity and product and category status.",
+                MovementOutcome.Unauthorized => "Check your session and account permissions.",
+                _ => "Movement not confirmed. Refresh to check the current quantity."
+            });
             return;
-        }
-
-        var amount = input;
-        if (removing)
-        {
-            if (item.ResolveRemovalAmount(input) is not int removalAmount)
-            {
-                SetMessage("Check the available quantity before removing stock.");
-                return;
-            }
-
-            if (input == 0 && !await DisplayAlertAsync("Empty stock?",
-                    $"Remove all {removalAmount} units of {item.Name}?", "Remove all", "Cancel"))
-            {
-                return;
-            }
-
-            amount = removalAmount;
-        }
-
-        var operationId = Guid.NewGuid();
-        while (true)
-        {
-            try
-            {
-                await _repository.MoveStockAsync(item, operationId, operation, amount, CancellationToken.None);
-                break;
-            }
-            catch (ModuleWriteException exception) when (exception.StatusCode is 400 or 401 or 403 or 405 or 409)
-            {
-                SetMessage(exception.StatusCode == 409
-                    ? "Movement rejected. Check available units and the product and category status, then refresh."
-                    : "Movement rejected. Check the quantity and your account.");
-                return;
-            }
-            catch (ModuleWriteException exception) when (exception.StatusCode is 404 or 412)
-            {
-                SetMessage("Stock changed. Refresh before recording another movement.");
-                return;
-            }
-            catch (Exception)
-            {
-                if (!await DisplayAlertAsync("Movement not confirmed",
-                    "Retry this same movement, or refresh the stock before starting another one.", "Retry", "Cancel"))
-                {
-                    SetMessage("Movement not confirmed. Refresh to check the current quantity.");
-                    return;
-                }
-            }
         }
 
         try
         {
             await LoadAsync(1);
-            SetMessage(removing && amount == item.Quantity
+            SetMessage(outcome == MovementOutcome.Emptied
                 ? "Stock is now zero. See Out of stock."
                 : "Movement recorded.");
         }

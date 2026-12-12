@@ -42,18 +42,26 @@
                 <Button x:Name="SuppliersShortcut" Grid.Row="1" Grid.Column="1" Text="Suppliers ›" ImageSource="home_suppliers.png" SemanticProperties.Description="Suppliers" Style="{StaticResource ShortcutCard}" Clicked="OnModuleClicked" CommandParameter="Suppliers" />
             </Grid>
 
-            <VerticalStackLayout x:Name="StockAttention" Spacing="8" IsVisible="False">
+            <VerticalStackLayout x:Name="StockAttention" Spacing="8">
                 <Label Text="Needs attention" FontFamily="OpenSansSemibold" FontSize="18"
                        SemanticProperties.HeadingLevel="Level2" />
+                <Label x:Name="StockStatus" />
+                <Button x:Name="RetryStock" Text="Retry stock alerts" IsVisible="False" Clicked="OnRetryStockClicked" />
                 <Button x:Name="OutOfStockShortcut" Clicked="OnOutOfStockClicked"
                         BackgroundColor="{AppThemeBinding Light=#FFF0F0, Dark=#3D2529}"
                         TextColor="{AppThemeBinding Light=#88232C, Dark=#FFD0D4}"
-                        MinimumHeightRequest="44" />
+                        MinimumHeightRequest="44" IsVisible="False" />
+                <Button x:Name="LowStockShortcut" Clicked="OnLowStockClicked"
+                        BackgroundColor="{AppThemeBinding Light=#FFF0F0, Dark=#3D2529}"
+                        TextColor="{AppThemeBinding Light=#88232C, Dark=#FFD0D4}"
+                        MinimumHeightRequest="44" IsVisible="False" />
             </VerticalStackLayout>
 
-            <VerticalStackLayout x:Name="RecentMovements" Spacing="8" IsVisible="False">
+            <VerticalStackLayout x:Name="RecentMovements" Spacing="8">
                 <Label Text="Recent movements" FontFamily="OpenSansSemibold" FontSize="18"
                        SemanticProperties.HeadingLevel="Level2" />
+                <Label x:Name="MovementsStatus" />
+                <Button x:Name="RetryMovements" Text="Retry recent movements" IsVisible="False" Clicked="OnRetryMovementsClicked" />
                 <VerticalStackLayout x:Name="MovementList" Spacing="6">
                     <BindableLayout.ItemTemplate>
                         <DataTemplate x:DataType="modules:RecentMovementResponse">
@@ -71,6 +79,7 @@
                         </DataTemplate>
                     </BindableLayout.ItemTemplate>
                 </VerticalStackLayout>
+                <Button Text="View stock history ›" Clicked="OnStockHistoryClicked" />
             </VerticalStackLayout>
         </VerticalStackLayout>
     </ScrollView>
