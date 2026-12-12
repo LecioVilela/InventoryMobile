@@ -58,6 +58,12 @@
         ContentTemplate="{DataTemplate views:CategoriesPage}"
         Route="CategoriesPage" />
 
+    <ShellContent x:Name="ProductsContent" Title="Products" Route="Products" />
+    <ShellContent x:Name="StockContent" Title="Stock" Route="Stock" />
+    <ShellContent x:Name="SuppliersContent" Title="Suppliers" Route="Suppliers" />
+    <ShellContent Title="Stock history" Route="StockHistory"
+                  ContentTemplate="{DataTemplate views:MovementHistoryPage}" />
+
     <Shell.FlyoutFooter>
         <Button Text="Sign out"
                 Margin="16"

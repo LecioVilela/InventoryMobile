@@ -1,6 +1,6 @@
 namespace InventoryMobile.Repositories.Modules;
 
-public enum MovementOutcome { Saved, Emptied, Cancelled, InvalidAmount, Changed, Rejected, Unauthorized, Unconfirmed }
+public enum MovementOutcome { Saved, LowStock, Emptied, Cancelled, InvalidAmount, Changed, Rejected, Unauthorized, Unconfirmed }
 
 public sealed class StockMovementService(ModuleRepository repository)
 {
@@ -28,8 +28,9 @@ public sealed class StockMovementService(ModuleRepository repository)
             try
             {
                 await repository.MoveStockAsync(item, operationId, operation, amount, token);
-                return operation == "Remove" && amount == item.Quantity
-                    ? MovementOutcome.Emptied : MovementOutcome.Saved;
+                var balance = operation == "Remove" ? item.Quantity - amount : item.Quantity + amount;
+                if (balance == 0) return MovementOutcome.Emptied;
+                return item.IsLowAt(balance) ? MovementOutcome.LowStock : MovementOutcome.Saved;
             }
             catch (ModuleWriteException exception)
             {

@@ -128,7 +128,8 @@ public sealed class ModuleHomeDataTests
         await repo.ListAsync(InventoryModule.Stock, 2, null, CancellationToken.None, lowStock: true);
 
         http.ShouldHaveMadeACall().WithUrlPattern("https://localhost:7081/api/stock")
-            .WithQueryParam("page", "2").WithQueryParam("lowStock", "true").Times(1);
+            .WithQueryParam("page", "2").WithQueryParam("lowStock", "true")
+            .WithQueryParam("includeUnavailableInLowStock", "true").Times(1);
     }
 
     [Test]
@@ -166,6 +167,23 @@ public sealed class ModuleHomeDataTests
         Assert.That(stock.Value!.LowStockCount, Is.EqualTo(1));
         Assert.That(empty.Status, Is.EqualTo(DashboardStatus.Empty));
         Assert.That(error.Status, Is.EqualTo(DashboardStatus.Error));
+    }
+
+    [Test]
+    public async Task DashboardRequestsPhysicalAlertsAndKeepsBothCounts()
+    {
+        using var http = new HttpTest();
+        using var flurl = new FlurlClient();
+        var loader = new DashboardLoader(CreateRepository(flurl));
+        http.RespondWithJson(new { activeCount = 0, inactiveCount = 3, outOfStockCount = 1, lowStockCount = 2 });
+
+        var result = await loader.LoadStockAsync(CancellationToken.None);
+
+        Assert.That(result.Status, Is.EqualTo(DashboardStatus.Ready));
+        Assert.That(result.Value!.LowStockCount, Is.EqualTo(2));
+        Assert.That(result.Value.OutOfStockCount, Is.EqualTo(1));
+        http.ShouldHaveMadeACall().WithUrlPattern("https://localhost:7081/api/stock/summary")
+            .WithQueryParam("includeUnavailableInLowStock", "true").Times(1);
     }
 
     [Test]
@@ -320,6 +338,27 @@ public sealed class ModuleHomeDataTests
         await repository.GetStockHistoryAsync(null, null, CancellationToken.None, productId);
         await repository.GetStockHistoryAsync(DateTimeOffset.UnixEpoch, Guid.NewGuid(), CancellationToken.None, productId);
         http.ShouldHaveMadeACall().WithQueryParam("productId", productId.ToString("D")).Times(2);
+    }
+
+    [TestCase("Remove", 10, "9", 1, MovementOutcome.LowStock)]
+    [TestCase("Remove", 10, "8", 1, MovementOutcome.Saved)]
+    [TestCase("Remove", 10, "9", null, MovementOutcome.Saved)]
+    [TestCase("Remove", 10, "10", 1, MovementOutcome.Emptied)]
+    [TestCase("Add", 0, "1", 1, MovementOutcome.LowStock)]
+    public async Task ConfirmedMovementReportsStockLevel(string operation, int quantity, string input,
+        int? minimum, MovementOutcome expected)
+    {
+        using var http = new HttpTest();
+        using var flurl = new FlurlClient();
+        var service = new StockMovementService(CreateRepository(flurl));
+        var item = new ModuleItem(Guid.NewGuid(), "CoQ10", null, null, null, quantity > 0,
+            Guid.NewGuid(), quantity, false, MinimumQuantity: minimum) { Module = InventoryModule.Stock };
+        http.RespondWith(status: 204);
+
+        var result = await service.RecordAsync(item, operation, input, () => throw new AssertionException("Unexpected prompt"),
+            () => throw new AssertionException("Unexpected retry"), CancellationToken.None);
+
+        Assert.That(result, Is.EqualTo(expected));
     }
 
     [Test]

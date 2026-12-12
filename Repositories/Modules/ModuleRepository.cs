@@ -15,6 +15,7 @@ public enum InventoryModule
 
 public sealed class ModuleRepository(AuthenticatedApiClient client)
 {
+    private const string PhysicalStockAlerts = "includeUnavailableInLowStock=true";
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     public Task<ModulePageResponse> ListAsync(InventoryModule module, int page, bool? active, CancellationToken token,
@@ -22,12 +23,13 @@ public sealed class ModuleRepository(AuthenticatedApiClient client)
         ReadAsync<ModulePageResponse>(PathFor(module) + "?page=" + page.ToString(CultureInfo.InvariantCulture)
             + (active is null ? "" : active.Value ? "&isActive=true" : "&isActive=false")
             + (module == InventoryModule.Stock && outOfStock ? "&outOfStock=true" : "")
-            + (module == InventoryModule.Stock && lowStock ? "&lowStock=true" : "")
+            + (module == InventoryModule.Stock && lowStock ? "&lowStock=true&" + PhysicalStockAlerts : "")
             + (module == InventoryModule.Products && !string.IsNullOrWhiteSpace(search)
                 ? "&search=" + Uri.EscapeDataString(search.Trim()) : ""), token);
 
     public Task<ModuleSummaryResponse> GetSummaryAsync(InventoryModule module, CancellationToken token) =>
-        ReadAsync<ModuleSummaryResponse>(PathFor(module) + "/summary", token);
+        ReadAsync<ModuleSummaryResponse>(PathFor(module) + "/summary"
+            + (module == InventoryModule.Stock ? "?" + PhysicalStockAlerts : ""), token);
 
     public Task<IReadOnlyList<RecentMovementResponse>> GetRecentStockMovementsAsync(CancellationToken token) =>
         ReadAsync<IReadOnlyList<RecentMovementResponse>>("stock/recent-movements", token);
@@ -125,6 +127,20 @@ public sealed record ModuleItem(Guid Id, string Name, string? Presentation, Guid
     public bool IsBlockedManually => IsManuallyBlocked ?? (!IsActive && !IsBlockedByCategory);
     public bool IsBlocked => IsBlockedManually || IsBlockedByCategory;
 
+    public bool ShowRemovalHelp => IsStock && IsBlocked;
+    public string RemovalHelp
+    {
+        get
+        {
+            if (!ShowRemovalHelp) return string.Empty;
+            var category = string.IsNullOrWhiteSpace(CategoryName) ? "the category" : $"“{CategoryName}”";
+            var activate = $"Open Categories → Inactive and tap Activate next to {category}.";
+            const string unblock = "Open Products and tap Unblock on this product.";
+            if (IsBlockedByCategory && IsBlockedManually) return $"{activate} {unblock}";
+            return IsBlockedByCategory ? activate : unblock;
+        }
+    }
+
     internal int? ResolveRemovalAmount(int input)
     {
         if (IsBlocked || Quantity <= 0 || input < 0 || input > Quantity)
@@ -135,16 +151,22 @@ public sealed record ModuleItem(Guid Id, string Name, string? Presentation, Guid
         return input == 0 ? Quantity : input;
     }
 
-    public bool NeedsAttention => IsStock && (IsBlocked || Quantity == 0
-        || (MinimumQuantity is int minimum && Quantity <= minimum));
+    public bool HasStock => Module != InventoryModule.Suppliers;
+    public bool IsOutOfStock => HasStock && Quantity == 0;
+    public bool IsLowStock => HasStock && IsLowAt(Quantity);
+    internal bool IsLowAt(int quantity) => quantity > 0 && quantity <= MinimumQuantity;
+    public string StockStatus => !HasStock ? string.Empty
+        : IsOutOfStock ? "Out of stock" : IsLowStock ? "Low stock" : "In stock";
+    public string StockDetails => MinimumQuantity is int minimum
+        ? $"{StockStatus} · {Quantity} on hand · Min {minimum}"
+        : $"{StockStatus} · {Quantity} on hand";
     public string Details => string.Join(" · ", new[] { Presentation, CategoryName }.Where(value => !string.IsNullOrEmpty(value)));
     public string Heading => IsStock ? $"{Quantity}× {Name}" : Name;
 
     public string Status => Module == InventoryModule.Suppliers
         ? (IsActive ? "Active" : "Inactive")
-        : Quantity == 0 ? "Inactive · Out of stock"
-        : IsBlockedByCategory ? "Inactive · Category inactive"
-        : IsBlockedManually ? "Inactive · Blocked" : "Active";
+        : IsBlockedByCategory ? "Category inactive"
+        : IsBlockedManually ? "Blocked" : "Active";
 
     public string StatusAction => Module == InventoryModule.Products
         ? (IsBlockedManually ? "Unblock" : "Block")

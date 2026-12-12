@@ -103,8 +103,8 @@ public sealed partial class ModulePage : ContentPage, IQueryAttributable
         var summary = _state.Summary;
         SetFilter(AllFilter, "All", summary is null ? null : (long)summary.ActiveCount + summary.InactiveCount,
             _state.Active is null && !_state.OutOfStock && !_state.LowStock);
-        SetFilter(ActiveFilter, "Active", summary?.ActiveCount, _state.Active is true);
-        SetFilter(InactiveFilter, "Inactive", summary?.InactiveCount, _state.Active is false);
+        SetFilter(ActiveFilter, _module == InventoryModule.Suppliers ? "Active" : "Available", summary?.ActiveCount, _state.Active is true);
+        SetFilter(InactiveFilter, _module == InventoryModule.Suppliers ? "Inactive" : "Unavailable", summary?.InactiveCount, _state.Active is false);
         if (OutOfStockFilter.IsVisible)
         {
             SetFilter(OutOfStockFilter, "Out of stock", summary?.OutOfStockCount, _state.OutOfStock);
@@ -167,7 +167,7 @@ public sealed partial class ModulePage : ContentPage, IQueryAttributable
 
     private async Task RecordMovementAsync(ModuleItem item)
     {
-        string[] choices = !item.IsBlocked && item.Quantity > 0 ? ["Add", "Remove"] : ["Add"];
+        string[] choices = item.Quantity > 0 ? ["Add", "Remove"] : ["Add"];
         var operation = await DisplayActionSheetAsync("Update stock", "Cancel", null, choices);
         if (operation is null || !choices.Contains(operation))
         {
@@ -175,6 +175,12 @@ public sealed partial class ModulePage : ContentPage, IQueryAttributable
         }
 
         var removing = operation == "Remove";
+        if (removing && item.IsBlocked)
+        {
+            await DisplayAlertAsync("Removal unavailable", item.RemovalHelp, "OK");
+            return;
+        }
+
         var prompt = removing
             ? $"Enter units to remove (available: {item.Quantity}). Enter 0 to remove all."
             : "Enter the number of units to add.";
@@ -190,7 +196,7 @@ public sealed partial class ModulePage : ContentPage, IQueryAttributable
                 "Retry this same movement, or refresh the stock before starting another one.", "Retry", "Cancel"),
             CancellationToken.None);
         if (outcome == MovementOutcome.Cancelled) return;
-        if (outcome is not (MovementOutcome.Saved or MovementOutcome.Emptied))
+        if (outcome is not (MovementOutcome.Saved or MovementOutcome.Emptied or MovementOutcome.LowStock))
         {
             SetMessage(outcome switch
             {
@@ -207,9 +213,12 @@ public sealed partial class ModulePage : ContentPage, IQueryAttributable
         try
         {
             await LoadAsync(1);
-            SetMessage(outcome == MovementOutcome.Emptied
-                ? "Stock is now zero. See Out of stock."
-                : "Movement recorded.");
+            SetMessage(outcome switch
+            {
+                MovementOutcome.Emptied => $"{item.Name} · Out of stock",
+                MovementOutcome.LowStock => $"{item.Name} · Low stock · Min {item.MinimumQuantity}",
+                _ => "Movement recorded."
+            }, outcome);
         }
         catch (Exception)
         {
@@ -260,8 +269,23 @@ public sealed partial class ModulePage : ContentPage, IQueryAttributable
         }
     }
 
-    private void SetMessage(string text)
+    private void SetMessage(string text, MovementOutcome? outcome = null)
     {
+        var low = outcome == MovementOutcome.LowStock;
+        if (low || outcome == MovementOutcome.Emptied)
+        {
+            Message.SetAppThemeColor(BackgroundColorProperty,
+                Color.FromArgb(low ? "#FFF2BF" : "#FFF0F0"), Color.FromArgb(low ? "#44360C" : "#3D2529"));
+            Message.SetAppThemeColor(Label.TextColorProperty,
+                Color.FromArgb(low ? "#704900" : "#88232C"), Color.FromArgb(low ? "#FFE38B" : "#FFD0D4"));
+            Message.Padding = new Thickness(12, 8);
+        }
+        else
+        {
+            Message.ClearValue(BackgroundColorProperty);
+            Message.ClearValue(Label.TextColorProperty);
+            Message.Padding = 0;
+        }
         Message.Text = text;
         Message.IsVisible = text.Length > 0;
     }

@@ -42,8 +42,8 @@
                 <Button x:Name="SuppliersShortcut" Grid.Row="1" Grid.Column="1" Text="Suppliers ›" ImageSource="home_suppliers.png" SemanticProperties.Description="Suppliers" Style="{StaticResource ShortcutCard}" Clicked="OnModuleClicked" CommandParameter="Suppliers" />
             </Grid>
 
-            <VerticalStackLayout x:Name="StockAttention" Spacing="8">
-                <Label Text="Needs attention" FontFamily="OpenSansSemibold" FontSize="18"
+            <VerticalStackLayout x:Name="StockAttention" Spacing="8" IsVisible="False">
+                <Label x:Name="AttentionHeading" Text="Needs attention" FontFamily="OpenSansSemibold" FontSize="18"
                        SemanticProperties.HeadingLevel="Level2" />
                 <Label x:Name="StockStatus" />
                 <Button x:Name="RetryStock" Text="Retry stock alerts" IsVisible="False" Clicked="OnRetryStockClicked" />
@@ -52,8 +52,8 @@
                         TextColor="{AppThemeBinding Light=#88232C, Dark=#FFD0D4}"
                         MinimumHeightRequest="44" IsVisible="False" />
                 <Button x:Name="LowStockShortcut" Clicked="OnLowStockClicked"
-                        BackgroundColor="{AppThemeBinding Light=#FFF0F0, Dark=#3D2529}"
-                        TextColor="{AppThemeBinding Light=#88232C, Dark=#FFD0D4}"
+                        BackgroundColor="#FFF2BF"
+                        TextColor="#704900"
                         MinimumHeightRequest="44" IsVisible="False" />
             </VerticalStackLayout>
 

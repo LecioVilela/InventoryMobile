@@ -95,20 +95,14 @@ public partial class HomePage : ContentPage
 
     private async Task LoadStockAttentionAsync(CancellationToken token)
     {
-        RetryStock.IsVisible = false;
-        StockStatus.Text = "Loading stock alerts…";
-        StockStatus.IsVisible = true;
-        OutOfStockShortcut.IsVisible = LowStockShortcut.IsVisible = false;
+        StockAttention.IsVisible = false;
         var result = await _dashboard.LoadStockAsync(token);
-        if (token.IsCancellationRequested) return;
-        RetryStock.IsVisible = result.Status == DashboardStatus.Error;
-        StockStatus.IsVisible = result.Status != DashboardStatus.Ready;
-        StockStatus.Text = result.Status switch
-        {
-            DashboardStatus.Empty => "No stock alerts.",
-            DashboardStatus.Error => "Stock alerts could not be loaded.",
-            _ => string.Empty
-        };
+        if (token.IsCancellationRequested || result.Status == DashboardStatus.Empty) return;
+
+        AttentionHeading.IsVisible = result.Status == DashboardStatus.Ready;
+        RetryStock.IsVisible = StockStatus.IsVisible = result.Status == DashboardStatus.Error;
+        StockStatus.Text = "Stock alerts could not be loaded.";
+        OutOfStockShortcut.IsVisible = LowStockShortcut.IsVisible = false;
         if (result.Value is { } summary)
         {
             OutOfStockShortcut.IsVisible = summary.OutOfStockCount > 0;
@@ -116,6 +110,7 @@ public partial class HomePage : ContentPage
             LowStockShortcut.IsVisible = summary.LowStockCount > 0;
             LowStockShortcut.Text = $"Low stock · {summary.LowStockCount} ›";
         }
+        StockAttention.IsVisible = true;
     }
 
     private async Task LoadRecentMovementsAsync(CancellationToken token)

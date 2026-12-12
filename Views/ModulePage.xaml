@@ -39,14 +39,30 @@
                         <Border Padding="12" StrokeShape="RoundRectangle 12"
                                 Stroke="{AppThemeBinding Light={StaticResource Gray200}, Dark={StaticResource Gray600}}">
                             <Border.Triggers>
-                                <DataTrigger TargetType="Border" Binding="{Binding NeedsAttention}" Value="True">
+                                <DataTrigger TargetType="Border" Binding="{Binding IsOutOfStock}" Value="True">
                                     <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#FFF0F0, Dark=#3D2529}" />
+                                </DataTrigger>
+                                <DataTrigger TargetType="Border" Binding="{Binding IsLowStock}" Value="True">
+                                    <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#FFF2BF, Dark=#44360C}" />
                                 </DataTrigger>
                             </Border.Triggers>
                             <VerticalStackLayout Spacing="6">
                                 <Label Text="{Binding Heading}" FontFamily="OpenSansSemibold" />
                                 <Label Text="{Binding Details}" FontSize="13" />
                                 <Label Text="{Binding Status}" FontSize="13" />
+                                <Label Text="{Binding StockDetails}" IsVisible="{Binding HasStock}"
+                                       FontFamily="OpenSansSemibold" FontSize="14">
+                                    <Label.Triggers>
+                                        <DataTrigger TargetType="Label" Binding="{Binding IsLowStock}" Value="True">
+                                            <Setter Property="TextColor" Value="{AppThemeBinding Light=#704900, Dark=#FFE38B}" />
+                                        </DataTrigger>
+                                        <DataTrigger TargetType="Label" Binding="{Binding IsOutOfStock}" Value="True">
+                                            <Setter Property="TextColor" Value="{AppThemeBinding Light=#88232C, Dark=#FFD0D4}" />
+                                        </DataTrigger>
+                                    </Label.Triggers>
+                                </Label>
+                                <Label Text="{Binding RemovalHelp}" IsVisible="{Binding ShowRemovalHelp}"
+                                       FontSize="13" LineBreakMode="WordWrap" />
                                 <FlexLayout Wrap="Wrap">
                                     <ImageButton Source="inventory_edit.png" Style="{StaticResource InventoryActionIcon}"
                                                  IsVisible="{Binding IsCatalog}" Clicked="OnEditClicked" Margin="0,0,8,4"
