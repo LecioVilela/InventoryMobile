@@ -19,10 +19,10 @@ namespace InventoryMobile.ViewModels
         private readonly bool _persistSession;
 
         [ObservableProperty]
-        string email;
+        private string email = string.Empty;
 
         [ObservableProperty]
-        string password;
+        private string password = string.Empty;
 
         public LoginViewModel(
             ILoginRepository loginRepository,

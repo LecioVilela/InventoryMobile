@@ -23,6 +23,9 @@
 
   <!-- The MAUI app targets platform TFMs, so the plain-.NET logic under test is compiled directly. -->
   <ItemGroup>
+    <Compile Include="../../ViewModels/SignupViewModel.cs" Link="App/SignupViewModel.cs" />
+    <Compile Include="../../Repositories/Signup/*.cs" Link="App/Signup/%(Filename)%(Extension)" />
+    <Compile Include="../../Models/Request/SignupRequest.cs" Link="App/SignupRequest.cs" />
     <Compile Include="../../ViewModels/BaseViewModel.cs" Link="App/BaseViewModel.cs" />
     <Compile Include="../../ViewModels/CategoriesViewModel.cs" Link="App/CategoriesViewModel.cs" />
     <Compile Include="../../ViewModels/NewCategoryViewModel.cs" Link="App/NewCategoryViewModel.cs" />
@@ -43,4 +46,10 @@
     <Compile Include="../../Helpers/ApiSettings.cs" Link="App/ApiSettings.cs" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.15" />
+    <PackageReference Include="PDFsharp" Version="6.2.2" />
+    <EmbeddedResource Include="../../Resources/Fonts/OpenSans-Regular.ttf" LogicalName="Inventory.Regular.ttf" />
+    <PackageReference Include="ClosedXML" Version="0.105.1" />
+  </ItemGroup>
 </Project>

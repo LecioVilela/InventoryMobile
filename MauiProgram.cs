@@ -1,4 +1,5 @@
-﻿using CommunityToolkit.Maui;
+using ZXing.Net.Maui.Controls;
+using CommunityToolkit.Maui;
 using Flurl.Http;
 using Microsoft.Extensions.Logging;
 using Microsoft.Maui.Storage;
@@ -18,9 +19,13 @@ public static class MauiProgram
 {
     public static MauiApp CreateMauiApp()
     {
+        var us = System.Globalization.CultureInfo.GetCultureInfo("en-US");
+        System.Globalization.CultureInfo.DefaultThreadCurrentCulture = us;
+        System.Globalization.CultureInfo.DefaultThreadCurrentUICulture = us;
         var builder = MauiApp.CreateBuilder();
         builder
             .UseMauiApp<App>()
+            .UseBarcodeReader()
             .UseMauiCommunityToolkit()
             .ConfigureFonts(fonts =>
             {
@@ -58,6 +63,10 @@ public static class MauiProgram
         builder.Services.AddTransient<LoginPage>();
         builder.Services.AddTransient<CategoriesPage>();
         builder.Services.AddTransient<HomePage>();
+        builder.Services.AddTransient<LogisticsPage>();
+        builder.Services.AddTransient<TeamPage>();
+        builder.Services.AddTransient<OperationsPage>();
+        builder.Services.AddScoped<OperationsRepository>();
         builder.Services.AddTransient<ModulePage>();
         builder.Services.AddTransient<MovementHistoryPage>();
         builder.Services.AddScoped<ModuleRepository>();

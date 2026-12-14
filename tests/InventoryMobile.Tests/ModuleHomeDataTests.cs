@@ -340,6 +340,34 @@ public sealed class ModuleHomeDataTests
         http.ShouldHaveMadeACall().WithQueryParam("productId", productId.ToString("D")).Times(2);
     }
 
+    [Test]
+    public async Task ConfirmedStatusChangeSurvivesFailedRefresh()
+    {
+        using var http = new HttpTest();
+        using var flurl = new FlurlClient();
+        var state = new ModuleListState(CreateRepository(flurl), InventoryModule.Products, false, false);
+        var item = new ModuleItem(Guid.NewGuid(), "Tape", null, null, null, true, Guid.NewGuid(), 5);
+        state.Items.Add(item);
+        http.RespondWith(status: 200).RespondWith(status: 503);
+        Assert.That(await state.SetStatusAndReloadAsync(item, CancellationToken.None), Is.False);
+        Assert.That(state.Items, Is.Empty);
+        http.ShouldHaveMadeACall().WithVerb(HttpMethod.Patch).Times(1);
+    }
+
+    [TestCase(InventoryModule.Products)]
+    [TestCase(InventoryModule.Suppliers)]
+    public async Task SearchIsSharedByListAndSummary(InventoryModule module)
+    {
+        using var http = new HttpTest();
+        using var flurl = new FlurlClient();
+        var state = new ModuleListState(CreateRepository(flurl), module, false, false) { Search = "  50% & tape  " };
+        http.RespondWithJson(new { items = Array.Empty<object>(), page = 1, hasNextPage = false })
+            .RespondWithJson(new { activeCount = 0, inactiveCount = 0 });
+        await state.LoadAsync(1, CancellationToken.None);
+        http.ShouldHaveMadeACall().WithQueryParam("search", "50% & tape").Times(2);
+    }
+
+    [TestCase("Adjust", 10, "1", 1, MovementOutcome.LowStock)]
     [TestCase("Remove", 10, "9", 1, MovementOutcome.LowStock)]
     [TestCase("Remove", 10, "8", 1, MovementOutcome.Saved)]
     [TestCase("Remove", 10, "9", null, MovementOutcome.Saved)]
@@ -373,7 +401,7 @@ public sealed class ModuleHomeDataTests
         http.RespondWith(status: 503).RespondWith(status: 204);
 
         var result = await service.RecordAsync(item, "Remove", "0", () => Task.FromResult(true),
-            () => Task.FromResult(true), CancellationToken.None);
+            () => Task.FromResult(true), CancellationToken.None, "  Damaged  ");
 
         Assert.That(result, Is.EqualTo(MovementOutcome.Emptied));
         Assert.That(bodies, Has.Count.EqualTo(2));
@@ -381,6 +409,7 @@ public sealed class ModuleHomeDataTests
         using var json = JsonDocument.Parse(bodies[0]);
         Assert.That(json.RootElement.GetProperty("operationId").GetGuid(), Is.Not.EqualTo(Guid.Empty));
         Assert.That(json.RootElement.GetProperty("amount").GetInt32(), Is.EqualTo(5));
+        Assert.That(json.RootElement.GetProperty("reason").GetString(), Is.EqualTo("Damaged"));
     }
 
     [TestCase(401, MovementOutcome.Unauthorized)]
@@ -399,6 +428,8 @@ public sealed class ModuleHomeDataTests
         http.ShouldHaveMadeACall().Times(1);
     }
 
+    [TestCase("Adjust", "0", MovementOutcome.Cancelled)]
+    [TestCase("Adjust", "-1", MovementOutcome.InvalidAmount)]
     [TestCase("Add", "0", MovementOutcome.InvalidAmount)]
     [TestCase("Remove", "6", MovementOutcome.InvalidAmount)]
     [TestCase("Remove", "0", MovementOutcome.Cancelled)]

@@ -2,9 +2,8 @@
 
 	<PropertyGroup>
 		<TargetFrameworks>net10.0-ios;net10.0-maccatalyst</TargetFrameworks>
-		<!-- net10.0-android excluded: Android SDK not installed locally -->
-		<TargetFrameworks Condition="!$([MSBuild]::IsOSPlatform('linux'))">$(TargetFrameworks)</TargetFrameworks>
-		<TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('windows'))">$(TargetFrameworks);net10.0-windows10.0.19041.0</TargetFrameworks>
+		<TargetFrameworks Condition="'$(EnableAndroid)' == 'true'">$(TargetFrameworks);net10.0-android</TargetFrameworks>
+        <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('windows'))">$(TargetFrameworks);net10.0-windows10.0.19041.0</TargetFrameworks>
 
 		<!-- Note for MacCatalyst:
 		The default runtime is maccatalyst-x64, except in Release config, in which case the default is maccatalyst-x64;maccatalyst-arm64.
@@ -68,7 +67,9 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<PackageReference Include="CommunityToolkit.Maui" Version="15.0.1" />
+		<PackageReference Include="ZXing.Net.Maui.Controls" Version="0.10.4" />
+        <PackageReference Include="ClosedXML" Version="0.105.1" />
+        <PackageReference Include="CommunityToolkit.Maui" Version="15.0.1" />
 		<PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
 		<PackageReference Include="Flunt" Version="2.0.5" />
 		<PackageReference Include="Flurl" Version="4.0.0" />
@@ -103,4 +104,9 @@
 		       Text="InventoryApiEnvironment must be Azure or Local." />
 	</Target>
 
+  <ItemGroup>
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.15" />
+    <PackageReference Include="PDFsharp" Version="6.2.2" />
+    <EmbeddedResource Include="Resources/Fonts/OpenSans-Regular.ttf" LogicalName="Inventory.Regular.ttf" />
+  </ItemGroup>
 </Project>

@@ -33,10 +33,11 @@ public sealed partial class ModulePage : ContentPage, IQueryAttributable
         _module = module;
         Title = PageHeading.Text = _module.ToString();
         NewButton.IsVisible = _module != InventoryModule.Stock;
-        HistoryButton.IsVisible = _module == InventoryModule.Stock;
+        PendingButton.IsVisible = HistoryButton.IsVisible = _module == InventoryModule.Stock;
         OutOfStockFilter.IsVisible = _module == InventoryModule.Stock;
         LowStockFilter.IsVisible = _module == InventoryModule.Stock;
-        ProductSearch.IsVisible = _module == InventoryModule.Products;
+        ProductSearch.IsVisible = _module != InventoryModule.Stock;
+        ProductSearch.Placeholder = _module == InventoryModule.Products ? "Search products" : "Search suppliers";
         var outOfStock = _module == InventoryModule.Stock && query.TryGetValue("outOfStock", out var filter) && filter is true;
         var lowStock = _module == InventoryModule.Stock && query.TryGetValue("lowStock", out var lowFilter) && lowFilter is true;
         _state = new ModuleListState(_repository, _module, outOfStock, lowStock);
@@ -46,9 +47,19 @@ public sealed partial class ModulePage : ContentPage, IQueryAttributable
         ToolTipProperties.SetText(NewButton, newRecordLabel);
     }
 
+    private CancellationTokenSource? _reading;
+    protected override void OnDisappearing()
+    {
+        _reading?.Cancel();
+        base.OnDisappearing();
+    }
+
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        _reading?.Dispose();
+        _reading = new();
+        _state.Items.Clear();
         await RunAsync(() => LoadAsync(1));
     }
 
@@ -88,7 +99,7 @@ public sealed partial class ModulePage : ContentPage, IQueryAttributable
 
     private async Task LoadAsync(int page)
     {
-        await _state.LoadAsync(page, CancellationToken.None);
+        await _state.LoadAsync(page, _reading?.Token ?? CancellationToken.None);
         if (page == 1)
         {
             RenderSummary();
@@ -165,9 +176,38 @@ public sealed partial class ModulePage : ContentPage, IQueryAttributable
         }
     }
 
+    private static readonly MovementOutbox Outbox = new(
+        key => SecureStorage.Default.GetAsync(key),(key,value) => SecureStorage.Default.SetAsync(key,value));
+
+    private async void OnPending(object? sender,EventArgs args) => await RunAsync(async () =>
+    {
+        var key = await _repository.QueueKey();
+        var items = await Outbox.Read(key);
+        if (items.Count == 0) { SetMessage("No pending movements."); return; }
+        foreach (var item in items)
+        {
+            var choice = await DisplayActionSheetAsync($"{item.Name} · {item.Operation} {item.Amount}","Stop",null,"Retry","Forget local request");
+            if (choice == "Retry")
+            {
+                try { await _repository.Replay(item,key); }
+                catch (ModuleWriteException ex)
+                {
+                    SetMessage(ex.StatusCode is 409 or 412
+                        ? "Stock changed or blocked. Check history before forgetting this request."
+                        : "Still pending. Check your connection and access.");
+                    return;
+                }
+            }
+            else if (choice != "Forget local request" ||
+                !await DisplayAlertAsync("Forget local request?","This will not reverse a recorded movement.","Forget","Cancel")) return;
+            await Outbox.Save(key,item,true);
+        }
+        await LoadAsync(1);
+    });
+
     private async Task RecordMovementAsync(ModuleItem item)
     {
-        string[] choices = item.Quantity > 0 ? ["Add", "Remove"] : ["Add"];
+        string[] choices = item.Quantity > 0 ? ["Add", "Remove", "Adjust"] : ["Add", "Adjust"];
         var operation = await DisplayActionSheetAsync("Update stock", "Cancel", null, choices);
         if (operation is null || !choices.Contains(operation))
         {
@@ -181,27 +221,46 @@ public sealed partial class ModulePage : ContentPage, IQueryAttributable
             return;
         }
 
-        var prompt = removing
+        var adjusting = operation == "Adjust";
+        var prompt = adjusting
+            ? $"Enter the counted balance for {item.Name} (current: {item.Quantity})."
+            : removing
             ? $"Enter units to remove (available: {item.Quantity}). Enter 0 to remove all."
             : "Enter the number of units to add.";
-        var text = await DisplayPromptAsync(operation, prompt, "Save", "Cancel",
+        var text = await DisplayPromptAsync(operation, prompt, "Next", "Cancel",
             keyboard: Keyboard.Numeric, maxLength: 10);
         if (text is null)
         {
             return;
         }
+        if (adjusting && item.IsBlocked && int.TryParse(text, out var count) && count >= 0 && count < item.Quantity)
+        {
+            await DisplayAlertAsync("Reduction unavailable", item.RemovalHelp, "OK");
+            return;
+        }
+        var reason = await DisplayPromptAsync("Movement reason", "Optional note for the stock history.",
+            "Continue", "Cancel", maxLength: 160, initialValue: string.Empty);
+        if (reason is null) return;
+        var scope = await _repository.QueueKey();
         var outcome = await new StockMovementService(_repository).RecordAsync(item, operation, text,
             () => DisplayAlertAsync("Empty stock?", $"Remove all {item.Quantity} units of {item.Name}?", "Remove all", "Cancel"),
             () => DisplayAlertAsync("Movement not confirmed",
                 "Retry this same movement, or refresh the stock before starting another one.", "Retry", "Cancel"),
-            CancellationToken.None);
+            CancellationToken.None, reason, async movement =>
+            {
+                if (!await DisplayAlertAsync("Keep pending?", "Save locally to retry later with the same operation ID?", "Save", "Cancel")) return false;
+                try { await Outbox.Save(scope,movement); return true; }
+                catch (Exception) { await DisplayAlertAsync("Not saved","Check existing pending requests and secure storage.","OK"); return false; }
+            });
         if (outcome == MovementOutcome.Cancelled) return;
         if (outcome is not (MovementOutcome.Saved or MovementOutcome.Emptied or MovementOutcome.LowStock))
         {
             SetMessage(outcome switch
             {
+                MovementOutcome.InvalidAmount when adjusting => "Enter a nonnegative whole balance.",
                 MovementOutcome.InvalidAmount => removing ? "Enter a whole number from 0 to the available quantity."
                     : "Enter a positive whole quantity.",
+                MovementOutcome.Queued => "Saved locally. Open Pending to retry when online.",
                 MovementOutcome.Changed => "Stock changed. Refresh before recording another movement.",
                 MovementOutcome.Rejected => "Movement rejected. Check the quantity and product and category status.",
                 MovementOutcome.Unauthorized => "Check your session and account permissions.",
@@ -234,8 +293,11 @@ public sealed partial class ModulePage : ContentPage, IQueryAttributable
             {
                 if (await DisplayAlertAsync(item.StatusAction, $"{item.StatusAction} {item.Name}?", item.StatusAction, "Cancel"))
                 {
-                    await _repository.SetStatusAsync(_module, item, CancellationToken.None);
-                    await LoadAsync(1);
+                    var refreshed = await _state.SetStatusAndReloadAsync(item, CancellationToken.None);
+                    RenderSummary();
+                    LoadMoreButton.IsVisible = _state.HasMore;
+                    SetMessage(!refreshed ? "Status updated. Refresh to see the current list."
+                        : _state.SummaryFailed ? "Status updated. Filter counts could not be loaded." : string.Empty);
                 }
             });
         }
@@ -254,6 +316,7 @@ public sealed partial class ModulePage : ContentPage, IQueryAttributable
         {
             await action();
         }
+        catch (OperationCanceledException) when (_reading?.IsCancellationRequested == true) { }
         catch (ModuleWriteException exception) when (exception.StatusCode is 404 or 412)
         {
             SetMessage("The record changed. Refresh and try again.");

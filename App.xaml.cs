@@ -31,6 +31,9 @@ public partial class App : Application
 		var session = services.GetRequiredService<InventoryMobile.Services.SessionExpirationMonitor>();
 		window.Resumed += async (_, _) => await session.CheckAsync();
 		window.Activated += async (_, _) => await session.CheckAsync();
-		return window;
+		#if IOS || MACCATALYST
+        InventoryMobile.Services.DeviceAccess.Protect(window,session,services.GetRequiredService<InventoryMobile.Services.IShellHost>());
+#endif
+        return window;
 	}
 }

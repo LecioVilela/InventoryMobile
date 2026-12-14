@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:InventoryMobile.ViewModels"
+             x:Class="InventoryMobile.Views.SignupPage"
+             x:DataType="vm:SignupViewModel"
+             Title="Create account">
+    <ScrollView>
+        <VerticalStackLayout Padding="24,40" Spacing="16" MaximumWidthRequest="520">
+            <Label Text="Create account" FontSize="26" FontFamily="OpenSansSemibold" />
+            <VerticalStackLayout Spacing="10" IsVisible="{Binding ShowForm}" IsEnabled="{Binding IsNotBusy}">
+                <Label Text="Name" />
+                <Entry Text="{Binding Username}" MaxLength="80" Placeholder="A–Z letters and single spaces" />
+                <Label Text="Email" />
+                <Entry Text="{Binding Email}" MaxLength="254" Keyboard="Email" Placeholder="name@example.com" />
+                <Label Text="Password" />
+                <Entry Text="{Binding Password}" IsPassword="True" MaxLength="128" Placeholder="12 to 128 characters" />
+                <Label Text="Confirm password" />
+                <Entry Text="{Binding Confirmation}" IsPassword="True" MaxLength="128" Placeholder="Repeat password" />
+                <Button Text="Create account" Command="{Binding RegisterCommand}" Margin="0,12,0,0" />
+            </VerticalStackLayout>
+            <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" />
+            <Label Text="{Binding Message}" />
+            <Button Text="Back to sign in" IsEnabled="{Binding IsNotBusy}" Clicked="OnBackClicked" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

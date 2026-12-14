@@ -28,6 +28,15 @@
                    FontSize="{OnIdiom Phone=22, Default=28}"
                    SemanticProperties.HeadingLevel="Level1" />
 
+            <SearchBar x:Name="GlobalSearch" Placeholder="Search items, suppliers and categories"
+                       MaxLength="80" SearchButtonPressed="SearchInventory" />
+            <Border Padding="14" StrokeShape="RoundRectangle 14" Stroke="#145D67">
+                <VerticalStackLayout Spacing="8">
+                    <Label x:Name="Indicators" LineHeight="1.3" FontSize="15" />
+                    <Button x:Name="RetryOverview" Text="Retry overview" IsVisible="False"
+                            Clicked="OnRetryOverviewClicked" />
+                </VerticalStackLayout>
+            </Border>
             <Label Text="Modules"
                    FontFamily="OpenSansSemibold"
                    FontSize="18"
@@ -42,6 +51,8 @@
                 <Button x:Name="SuppliersShortcut" Grid.Row="1" Grid.Column="1" Text="Suppliers ›" ImageSource="home_suppliers.png" SemanticProperties.Description="Suppliers" Style="{StaticResource ShortcutCard}" Clicked="OnModuleClicked" CommandParameter="Suppliers" />
             </Grid>
 
+            <Button Text="Supplies and purchase orders ›" Clicked="OnOperationsClicked"
+                    MinimumHeightRequest="48" BackgroundColor="#145D67" TextColor="White" />
             <VerticalStackLayout x:Name="StockAttention" Spacing="8" IsVisible="False">
                 <Label x:Name="AttentionHeading" Text="Needs attention" FontFamily="OpenSansSemibold" FontSize="18"
                        SemanticProperties.HeadingLevel="Level2" />

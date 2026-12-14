@@ -9,13 +9,15 @@ public partial class HomePage : ContentPage
     private const double MinimumWideCardWidth = 150;
     private readonly HomeViewModel _viewModel;
 
+    private readonly OperationsRepository _operations;
     private readonly DashboardLoader _dashboard;
     private CancellationTokenSource? _dashboardLoad;
 
-    public HomePage(HomeViewModel viewModel, ModuleRepository modules)
+    public HomePage(HomeViewModel viewModel, ModuleRepository modules, OperationsRepository operations)
     {
         InitializeComponent();
         _viewModel = viewModel;
+        _operations = operations;
         _dashboard = new DashboardLoader(modules);
         BindingContext = viewModel;
     }
@@ -28,7 +30,7 @@ public partial class HomePage : ContentPage
         _dashboardLoad?.Cancel();
         _dashboardLoad?.Dispose();
         _dashboardLoad = new CancellationTokenSource();
-        await Task.WhenAll(LoadSectionAsync(LoadStockAttentionAsync), LoadSectionAsync(LoadRecentMovementsAsync));
+        await Task.WhenAll(LoadSectionAsync(LoadIndicators), LoadSectionAsync(LoadStockAttentionAsync), LoadSectionAsync(LoadRecentMovementsAsync));
     }
 
     protected override void OnDisappearing()
@@ -37,6 +39,12 @@ public partial class HomePage : ContentPage
         _dashboardLoad?.Dispose();
         _dashboardLoad = null;
         base.OnDisappearing();
+    }
+
+    private async void OnOperationsClicked(object? sender, EventArgs e)
+    {
+        try { await Shell.Current.GoToAsync("//Operations"); }
+        catch (Exception) { await DisplayAlertAsync("Inventory", "Unable to open inventory operations.", "OK"); }
     }
 
     private async void OnRetryStockClicked(object? sender, EventArgs e)

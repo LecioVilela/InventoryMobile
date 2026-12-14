@@ -2,6 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+    <key>CFBundleLocalizations</key><array><string>en</string></array>
+    <key>NSCameraUsageDescription</key><string>Scan inventory barcodes and QR labels.</string>
+    <key>NSPhotoLibraryUsageDescription</key><string>Choose a photo for an inventory item.</string>
+    <key>NSFaceIDUsageDescription</key><string>Unlock your stored inventory session.</string>
     <!-- The Mac App Store requires you specify if the app uses encryption. -->
     <!-- Please consult https://developer.apple.com/documentation/bundleresources/information_property_list/itsappusesnonexemptencryption -->
     <!-- <key>ITSAppUsesNonExemptEncryption</key> -->

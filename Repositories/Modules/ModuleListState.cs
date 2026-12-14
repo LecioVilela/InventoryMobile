@@ -38,6 +38,29 @@ public sealed class ModuleListState(
         HasMore = false;
     }
 
+    public async Task<bool> SetStatusAndReloadAsync(ModuleItem item, CancellationToken token)
+    {
+        await repository.SetStatusAsync(module, item, token);
+        try
+        {
+            await LoadAsync(1, token);
+            return true;
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            if (exception is FlurlHttpException http) http.Call.Response?.Dispose();
+            Items.Clear();
+            HasMore = false;
+            Summary = null;
+            SummaryFailed = true;
+            return false;
+        }
+    }
+
     public async Task LoadAsync(int page, CancellationToken token)
     {
         var result = await repository.ListAsync(module, page, Active, token, OutOfStock, Search, LowStock);
@@ -46,7 +69,7 @@ public sealed class ModuleListState(
             Items.Clear();
             try
             {
-                Summary = await repository.GetSummaryAsync(module, token);
+                Summary = await repository.GetSummaryAsync(module, token, Search);
                 SummaryFailed = false;
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)

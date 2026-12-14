@@ -71,10 +71,13 @@
                                           <BoxView Grid.Column="2"
                                                         HeightRequest="1"/>
                                    </Grid>
-                                   <Label Text="Sign in"
-                                          FontSize="Medium"
-                                          HorizontalOptions="Center"
-                                          TextColor="Black"/>
+                                   <Button Text="Use a recovery code" Clicked="OnRecovery" />
+                                   <Button x:Name="CreateAccount"
+                                           Text="Create account"
+                                           Clicked="OnCreateAccountClicked"
+                                           HorizontalOptions="Center"
+                                           BackgroundColor="Transparent"
+                                           TextColor="{StaticResource Primary}"/>
                             </VerticalStackLayout>
                      </Border>
               </Grid>

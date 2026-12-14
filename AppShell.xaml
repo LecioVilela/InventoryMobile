@@ -59,10 +59,17 @@
         Route="CategoriesPage" />
 
     <ShellContent x:Name="ProductsContent" Title="Products" Route="Products" />
+    <ShellContent Title="Supplies and purchases" Route="Operations"
+                  ContentTemplate="{DataTemplate views:OperationsPage}" />
     <ShellContent x:Name="StockContent" Title="Stock" Route="Stock" />
     <ShellContent x:Name="SuppliersContent" Title="Suppliers" Route="Suppliers" />
     <ShellContent Title="Stock history" Route="StockHistory"
                   ContentTemplate="{DataTemplate views:MovementHistoryPage}" />
+
+    <ShellContent Title="Logistics and reports" Route="Logistics"
+                  ContentTemplate="{DataTemplate views:LogisticsPage}" />
+    <ShellContent Title="Profile and team" Route="Team"
+                  ContentTemplate="{DataTemplate views:TeamPage}" />
 
     <Shell.FlyoutFooter>
         <Button Text="Sign out"

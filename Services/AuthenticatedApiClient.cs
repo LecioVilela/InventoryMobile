@@ -9,6 +9,21 @@ public sealed class AuthenticatedApiClient(
     ApiSettings apiSettings,
     bool allowAuthenticatedRequests)
 {
+    public Guid? Workspace { get; private set; }
+    public void SelectWorkspace(Guid? owner) => Workspace = owner;
+
+    public async Task<string> QueueKey() => Scope(await sessionService.GetAccessTokenAsync(),Workspace);
+
+    private string Scope(string? access, Guid? workspace)
+    {
+        // Use the subject only to partition local data. The API authorizes every replay.
+        var segment = access?.Split('.').ElementAtOrDefault(1) ?? throw new InvalidOperationException();
+        var json = Convert.FromBase64String(segment.Replace('-','+').Replace('_','/').PadRight((segment.Length+3)/4*4,'='));
+        using var payload = System.Text.Json.JsonDocument.Parse(json);
+        var actor = payload.RootElement.GetProperty("sub").GetGuid();
+        return $"inventory.pending.{_baseUri.Host}.{_baseUri.Port}.{actor:N}.{workspace ?? actor:N}";
+    }
+
     private readonly Uri _baseUri = new(apiSettings.BaseUrl, UriKind.Absolute);
 
     public async Task<IFlurlResponse> SendAsync(
@@ -16,7 +31,7 @@ public sealed class AuthenticatedApiClient(
         string relativePath,
         HttpContent? content = null,
         CancellationToken cancellationToken = default,
-        IReadOnlyDictionary<string, string>? headers = null)
+        IReadOnlyDictionary<string, string>? headers = null, string? expectedScope = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!allowAuthenticatedRequests)
@@ -47,9 +62,15 @@ public sealed class AuthenticatedApiClient(
             throw new InvalidOperationException("The stored access token cannot be used.");
         }
 
+        var workspace = Workspace;
+        if (expectedScope != null && expectedScope != Scope(accessToken,workspace))
+            throw new InvalidOperationException("Session or workspace changed.");
         var request = client.Request();
         request.Url = destination.AbsoluteUri;
         request.WithAutoRedirect(false).WithOAuthBearerToken(accessToken);
+        if (workspace is Guid owner && !relativePath.StartsWith("operations/team", StringComparison.Ordinal)
+            && !relativePath.StartsWith("users/", StringComparison.Ordinal) && relativePath != "operations/password")
+            request.WithHeader("X-Workspace",owner.ToString());
         foreach (var header in headers ?? new Dictionary<string, string>())
         {
             request.WithHeader(header.Key, header.Value);

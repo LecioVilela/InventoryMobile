@@ -9,11 +9,11 @@ namespace InventoryMobile.Repositories.Signup
 {
     public class SignupRepository(IFlurlClient client) : ISignupRepository
     {
-        public async Task<bool> CreateAsync(SignupRequest request)
+        public async Task<bool> CreateAsync(SignupRequest request, CancellationToken token = default)
         {
-            var response = await client.Request("users")
-                .PostJsonAsync(request);
-            return response.ResponseMessage.IsSuccessStatusCode;
+            using var response = await client.Request("users").WithAutoRedirect(false)
+                .PostJsonAsync(request, cancellationToken: token);
+            return response.StatusCode == 204;
         }
     }
 }

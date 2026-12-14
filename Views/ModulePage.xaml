@@ -8,6 +8,7 @@
         <FlexLayout Wrap="Wrap" AlignItems="Center">
             <Label x:Name="PageHeading" FontSize="22" FontFamily="OpenSansSemibold"
                    FlexLayout.Grow="1" Margin="0,4,8,4" SemanticProperties.HeadingLevel="Level1" />
+            <Button x:Name="PendingButton" Text="Pending" Clicked="OnPending" IsVisible="False" />
             <Button x:Name="HistoryButton" Text="History" IsVisible="False" Clicked="OnHistoryClicked" />
             <ImageButton x:Name="NewButton" Source="inventory_add.png" Style="{StaticResource InventoryActionIcon}"
                          Margin="0,4" Clicked="OnNewClicked" />

@@ -24,12 +24,15 @@ public sealed class ModuleRepository(AuthenticatedApiClient client)
             + (active is null ? "" : active.Value ? "&isActive=true" : "&isActive=false")
             + (module == InventoryModule.Stock && outOfStock ? "&outOfStock=true" : "")
             + (module == InventoryModule.Stock && lowStock ? "&lowStock=true&" + PhysicalStockAlerts : "")
-            + (module == InventoryModule.Products && !string.IsNullOrWhiteSpace(search)
-                ? "&search=" + Uri.EscapeDataString(search.Trim()) : ""), token);
+            + SearchParameter(module, search, "&"), token);
 
-    public Task<ModuleSummaryResponse> GetSummaryAsync(InventoryModule module, CancellationToken token) =>
+    private static string SearchParameter(InventoryModule module, string? search, string separator) =>
+        module != InventoryModule.Stock && !string.IsNullOrWhiteSpace(search)
+            ? separator + "search=" + Uri.EscapeDataString(search.Trim()) : "";
+
+    public Task<ModuleSummaryResponse> GetSummaryAsync(InventoryModule module, CancellationToken token, string? search = null) =>
         ReadAsync<ModuleSummaryResponse>(PathFor(module) + "/summary"
-            + (module == InventoryModule.Stock ? "?" + PhysicalStockAlerts : ""), token);
+            + (module == InventoryModule.Stock ? "?" + PhysicalStockAlerts : SearchParameter(module, search, "?")), token);
 
     public Task<IReadOnlyList<RecentMovementResponse>> GetRecentStockMovementsAsync(CancellationToken token) =>
         ReadAsync<IReadOnlyList<RecentMovementResponse>>("stock/recent-movements", token);
@@ -65,9 +68,15 @@ public sealed class ModuleRepository(AuthenticatedApiClient client)
         WriteAsync(HttpMethod.Patch, $"{PathFor(module)}/{item.Id:D}/status",
             new { isActive = module == InventoryModule.Products ? item.IsBlockedManually : !item.IsActive }, item.Version, token);
 
-    public Task MoveStockAsync(ModuleItem item, Guid operationId, string operation, int amount, CancellationToken token) =>
+    public Task<string> QueueKey() => client.QueueKey();
+
+    public Task Replay(PendingMovement item,string scope) =>
+        WriteAsync(HttpMethod.Post,$"stock/{item.ProductId:D}/movements",
+            new { item.OperationId,item.Version,item.Operation,item.Amount,item.Reason },null,CancellationToken.None,scope);
+
+    public Task MoveStockAsync(ModuleItem item, Guid operationId, string operation, int amount, CancellationToken token, string? reason = null) =>
         WriteAsync(HttpMethod.Post, $"stock/{item.Id:D}/movements",
-            new { operationId, version = item.Version, operation, amount }, null, token);
+            new { operationId, version = item.Version, operation, amount, reason }, null, token);
 
     private async Task<T> ReadAsync<T>(string path, CancellationToken token)
     {
@@ -76,13 +85,13 @@ public sealed class ModuleRepository(AuthenticatedApiClient client)
             ?? throw new InvalidOperationException("The server returned an empty response.");
     }
 
-    private async Task WriteAsync(HttpMethod method, string path, object data, Guid? version, CancellationToken token)
+    private async Task WriteAsync(HttpMethod method, string path, object data, Guid? version, CancellationToken token,string? scope = null)
     {
         using var content = JsonContent.Create(data, options: JsonOptions);
         var headers = version is Guid etag ? new Dictionary<string, string> { ["If-Match"] = $"\"{etag:D}\"" } : null;
         try
         {
-            using var response = await client.SendAsync(method, path, content, token, headers);
+            using var response = await client.SendAsync(method, path, content, token, headers, scope);
         }
         catch (FlurlHttpException exception)
         {
@@ -108,9 +117,11 @@ public sealed record RecentMovementResponse(Guid ProductId, string ProductName, 
 
 public sealed record StockHistoryPage(IReadOnlyList<StockHistoryItem> Items, DateTimeOffset? NextRecordedAt, Guid? NextId);
 public sealed record StockHistoryItem(Guid Id, Guid ProductId, string ProductName, string Operation, int Amount,
-    int PreviousQuantity, int Quantity, DateTimeOffset RecordedAt)
+    int PreviousQuantity, int Quantity, DateTimeOffset RecordedAt, string? Reason = null, string? Department = null)
 {
-    public string Details => $"{Operation} · {PreviousQuantity} → {Quantity}";
+    public string Details => $"{Operation} · {PreviousQuantity} → {Quantity}"
+        + (string.IsNullOrWhiteSpace(Department) ? string.Empty : $" · {Department}")
+        + (string.IsNullOrWhiteSpace(Reason) ? string.Empty : $" · {Reason}");
     public string LocalTimeText => RecordedAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
 }
 
