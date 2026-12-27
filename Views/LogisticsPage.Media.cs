@@ -6,45 +6,17 @@ using InventoryMobile.Repositories.Modules;
 namespace InventoryMobile.Views;
 
 using ZXing.Net.Maui;
-using ZXing.Net.Maui.Controls;
 
 public sealed partial class LogisticsPage
 {
     private async Task Scan()
     {
 #if IOS || ANDROID
-        if (await Permissions.RequestAsync<Permissions.Camera>() != PermissionStatus.Granted)
+        if (await BarcodeScanner.ScanAsync(this) is { } result)
         {
-            await DisplayAlertAsync("Camera","Allow camera access or enter the code manually.","OK");
-            return;
+            _search.Text = result;
+            _page = 1;
         }
-        var camera = new CameraBarcodeReaderView { IsDetecting = true };
-        var modal = new ContentPage { Title = "Scan item" };
-        var cancel = new Button { Text = "Cancel" };
-        var grid = new Grid { RowDefinitions = { new RowDefinition(GridLength.Star), new RowDefinition(GridLength.Auto) } };
-        grid.Add(camera);
-        grid.Add(cancel,0,1);
-        modal.Content = grid;
-        var done = 0;
-        async Task Finish(string? result)
-        {
-            if (Interlocked.Exchange(ref done,1) != 0) return;
-            camera.IsDetecting = false;
-            if (result is { Length: > 0 and <= 80 })
-            {
-                _search.Text = result;
-                _page = 1;
-            }
-            if (Navigation.ModalStack.LastOrDefault() == modal) await Navigation.PopModalAsync();
-        }
-        cancel.Clicked += async (_,_) => await Finish(null);
-        camera.BarcodesDetected += (_,e) =>
-        {
-            var result = e.Results.FirstOrDefault()?.Value;
-            if (result != null) MainThread.BeginInvokeOnMainThread(async () => await Finish(result));
-        };
-        modal.Disappearing += (_,_) => camera.IsDetecting = false;
-        await Navigation.PushModalAsync(modal);
 #else
         _search.Focus();
         await DisplayAlertAsync("Barcode","Use a connected scanner or enter a SKU or barcode in the search field.","OK");
