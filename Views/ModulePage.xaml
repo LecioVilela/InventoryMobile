@@ -17,6 +17,8 @@
         <VerticalStackLayout x:Name="Filters" Grid.Row="1" Spacing="4">
             <SearchBar x:Name="ProductSearch" Placeholder="Search products" MaxLength="80"
                        IsVisible="False" SearchButtonPressed="OnSearchPressed" />
+            <Button x:Name="CatalogLookupButton" Text="Search public catalogs" Clicked="OnCatalogLookupClicked"
+                    IsVisible="False" HorizontalOptions="Start" />
             <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
                 <Button x:Name="AllFilter" Text="All" Clicked="OnFilterClicked" CommandParameter="All" Padding="5,4" />
                 <Button x:Name="ActiveFilter" Grid.Column="1" Text="Active" Clicked="OnFilterClicked" CommandParameter="Active" Padding="5,4" />

@@ -6,12 +6,13 @@ using InventoryMobile.Repositories.Modules;
 
 namespace InventoryMobile.Views;
 
-public sealed class CatalogEditorPage : ContentPage
+public sealed partial class CatalogEditorPage : ContentPage
 {
     private readonly Entry _name;
     private readonly Entry _presentation;
     private readonly Entry _minimumQuantity;
     private readonly Label _categoryName;
+    private readonly Label _categoryCaption = new() { Text = "Category (optional)" };
     private readonly ImageButton _categoryButton;
     private readonly Button _clearCategory;
     private readonly Label _supplierName;
@@ -23,7 +24,8 @@ public sealed class CatalogEditorPage : ContentPage
     private Guid? _supplierId;
     private bool _working;
 
-    public CatalogEditorPage(InventoryModule module, ModuleItem? item, ModuleRepository repository, ICategoryRepository categories)
+    public CatalogEditorPage(InventoryModule module, ModuleItem? item, ModuleRepository repository,
+        ICategoryRepository categories, string? catalogQuery = null)
     {
         var product = module == InventoryModule.Products;
         Title = item is null ? (product ? "New product" : "New supplier") : (product ? "Edit product" : "Edit supplier");
@@ -63,7 +65,7 @@ public sealed class CatalogEditorPage : ContentPage
             try
             {
                 var selection = await this.ShowPopupAsync<CategoryItem>(new SelectCategoryPopup(
-                    (page, token) => categories.GetPageAsync(page, null, token), "Choose a category"), PopupOptions.Empty);
+                    (page, token) => categories.GetPageAsync(page, _selection.Barcode is null ? null : true, token), "Choose a category"), PopupOptions.Empty);
                 if (selection.Result is { } category)
                 {
                     SetCategory(category.Id, category.Name);
@@ -110,6 +112,10 @@ public sealed class CatalogEditorPage : ContentPage
 
         _save.Clicked += async (_, _) => await SaveAsync(module, item, repository);
         var form = new VerticalStackLayout { Padding = 24, Spacing = 12, MaximumWidthRequest = 520 };
+        if (product && item is null)
+        {
+            AddCatalogSearch(form, repository, categories, catalogQuery);
+        }
         form.Add(new Label { Text = "Name" });
         form.Add(_name);
         if (product)
@@ -131,7 +137,7 @@ public sealed class CatalogEditorPage : ContentPage
             categoryRow.Add(_clearCategory, 2);
 
             var categoryField = new VerticalStackLayout { Spacing = 2 };
-            categoryField.Add(new Label { Text = "Category (optional)" });
+            categoryField.Add(_categoryCaption);
             categoryField.Add(categoryRow);
             form.Add(categoryField);
             form.Add(new Label { Text = "Minimum stock (optional)" });
@@ -169,6 +175,12 @@ public sealed class CatalogEditorPage : ContentPage
             return;
         }
 
+        if (_selection.Barcode is not null && !_categoryId.HasValue)
+        {
+            SetMessage("Choose a category before saving.");
+            return;
+        }
+
         var presentation = string.IsNullOrWhiteSpace(_presentation.Text) ? null : _presentation.Text.Trim();
         int? minimumQuantity = null;
         if (module == InventoryModule.Products && !string.IsNullOrWhiteSpace(_minimumQuantity.Text))
@@ -184,7 +196,8 @@ public sealed class CatalogEditorPage : ContentPage
         SetMessage(string.Empty);
         try
         {
-            await repository.SaveAsync(module, item, new(name, presentation, _categoryId, minimumQuantity, _supplierId), CancellationToken.None);
+            await repository.SaveAsync(module, item, new(name, presentation, _categoryId, minimumQuantity, _supplierId, _selection.Barcode),
+                CancellationToken.None, _selection.Scope);
             if (ReferenceEquals(Shell.Current?.CurrentPage, this)
                 && ReferenceEquals(Navigation.NavigationStack.LastOrDefault(), this))
             {
@@ -196,7 +209,7 @@ public sealed class CatalogEditorPage : ContentPage
             SetMessage(exception.StatusCode switch
             {
                 400 => "Check the details and category.",
-                409 => "A record with this name already exists.",
+                409 => _selection.Barcode is null ? "A record with this name already exists." : "A product with this name or barcode already exists.",
                 404 or 412 => "This record changed. Go back to load it again.",
                 _ => "Unable to save. Please try again."
             });
@@ -214,6 +227,7 @@ public sealed class CatalogEditorPage : ContentPage
     private void SetWorking(bool working)
     {
         _working = working;
+        SetCatalogSearchWorking(working);
         _save.IsEnabled = _categoryButton.IsEnabled = _clearCategory.IsEnabled =
             _supplierButton.IsEnabled = _clearSupplier.IsEnabled = !working;
     }

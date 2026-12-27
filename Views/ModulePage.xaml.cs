@@ -37,7 +37,8 @@ public sealed partial class ModulePage : ContentPage, IQueryAttributable
         OutOfStockFilter.IsVisible = _module == InventoryModule.Stock;
         LowStockFilter.IsVisible = _module == InventoryModule.Stock;
         ProductSearch.IsVisible = _module != InventoryModule.Stock;
-        ProductSearch.Placeholder = _module == InventoryModule.Products ? "Search products" : "Search suppliers";
+        ProductSearch.Placeholder = _module == InventoryModule.Products ? "Search inventory or public catalogs" : "Search suppliers";
+        CatalogLookupButton.IsVisible = _module == InventoryModule.Products;
         var outOfStock = _module == InventoryModule.Stock && query.TryGetValue("outOfStock", out var filter) && filter is true;
         var lowStock = _module == InventoryModule.Stock && query.TryGetValue("lowStock", out var lowFilter) && lowFilter is true;
         _state = new ModuleListState(_repository, _module, outOfStock, lowStock);
@@ -132,6 +133,15 @@ public sealed partial class ModulePage : ContentPage, IQueryAttributable
 
     private async void OnNewClicked(object? sender, EventArgs e) => await OpenEditorAsync(null);
 
+    private async void OnCatalogLookupClicked(object? sender, EventArgs e)
+    {
+        if (_module == InventoryModule.Products)
+        {
+            ProductSearch.Unfocus();
+            await OpenEditorAsync(null, ProductSearch.Text);
+        }
+    }
+
     private async void OnEditClicked(object? sender, EventArgs e)
     {
         if (sender is ImageButton { BindingContext: ModuleItem item })
@@ -140,7 +150,7 @@ public sealed partial class ModulePage : ContentPage, IQueryAttributable
         }
     }
 
-    private async Task OpenEditorAsync(ModuleItem? item)
+    private async Task OpenEditorAsync(ModuleItem? item, string? catalogQuery = null)
     {
         if (_working || _openingEditor)
         {
@@ -150,7 +160,7 @@ public sealed partial class ModulePage : ContentPage, IQueryAttributable
         _openingEditor = true;
         try
         {
-            await Navigation.PushAsync(new CatalogEditorPage(_module, item, _repository, _categories));
+            await Navigation.PushAsync(new CatalogEditorPage(_module, item, _repository, _categories, catalogQuery));
         }
         finally
         {

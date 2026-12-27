@@ -60,9 +60,15 @@ public sealed class ModuleRepository(AuthenticatedApiClient client)
         return ReadAsync<StockHistoryPage>(path, token);
     }
 
-    public Task SaveAsync(InventoryModule module, ModuleItem? item, ModuleDraft draft, CancellationToken token) =>
+    public Task<ProductLookupMatch[]> SearchCatalogAsync(string query, string scope, CancellationToken token) =>
+        ReadAsync<ProductLookupMatch[]>("products/lookup?query=" + Uri.EscapeDataString(query), token, scope);
+
+    public Task<ModuleItem> GetProductAsync(Guid id, string scope, CancellationToken token) =>
+        ReadAsync<ModuleItem>($"products/{id:D}", token, scope);
+
+    public Task SaveAsync(InventoryModule module, ModuleItem? item, ModuleDraft draft, CancellationToken token, string? scope = null) =>
         WriteAsync(item is null ? HttpMethod.Post : HttpMethod.Put,
-            item is null ? PathFor(module) : $"{PathFor(module)}/{item.Id:D}", draft, item?.Version, token);
+            item is null ? PathFor(module) : $"{PathFor(module)}/{item.Id:D}", draft, item?.Version, token, scope);
 
     public Task SetStatusAsync(InventoryModule module, ModuleItem item, CancellationToken token) =>
         WriteAsync(HttpMethod.Patch, $"{PathFor(module)}/{item.Id:D}/status",
@@ -78,9 +84,9 @@ public sealed class ModuleRepository(AuthenticatedApiClient client)
         WriteAsync(HttpMethod.Post, $"stock/{item.Id:D}/movements",
             new { operationId, version = item.Version, operation, amount, reason }, null, token);
 
-    private async Task<T> ReadAsync<T>(string path, CancellationToken token)
+    private async Task<T> ReadAsync<T>(string path, CancellationToken token, string? scope = null)
     {
-        using var response = await client.SendAsync(HttpMethod.Get, path, cancellationToken: token);
+        using var response = await client.SendAsync(HttpMethod.Get, path, cancellationToken: token, expectedScope: scope);
         return await response.ResponseMessage.Content.ReadFromJsonAsync<T>(JsonOptions, token)
             ?? throw new InvalidOperationException("The server returned an empty response.");
     }
@@ -127,7 +133,10 @@ public sealed record StockHistoryItem(Guid Id, Guid ProductId, string ProductNam
 
 public sealed record ModuleSummaryResponse(int ActiveCount, int InactiveCount, int OutOfStockCount, int LowStockCount = 0);
 public sealed record ModulePageResponse(IReadOnlyList<ModuleItem> Items, int Page, bool HasNextPage);
-public sealed record ModuleDraft(string Name, string? Presentation, Guid? CategoryId, int? MinimumQuantity = null, Guid? SupplierId = null);
+public sealed record ModuleDraft(string Name, string? Presentation, Guid? CategoryId, int? MinimumQuantity = null,
+    Guid? SupplierId = null, string? Barcode = null);
+public sealed record ProductLookupMatch(string Name, string Barcode, string? Brand, string? ProviderCategory, string? Source,
+    Guid? CategoryId, string? CategoryName, Guid? ExistingProductId, string? PackageSize);
 public sealed record ModuleItem(Guid Id, string Name, string? Presentation, Guid? CategoryId, string? CategoryName,
     bool IsActive, Guid Version, int Quantity, bool? IsManuallyBlocked = null, bool IsBlockedByCategory = false,
     int? MinimumQuantity = null, Guid? SupplierId = null, string? SupplierName = null)
